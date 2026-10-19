@@ -1,7 +1,6 @@
 import { PageHeader } from '../components/ui'
 import { TEAM } from '../content/team'
 
-const img = (f: string) => `${import.meta.env.BASE_URL}img/${f}`
 
 export default function Blog() {
   return (
@@ -9,10 +8,6 @@ export default function Blog() {
       <PageHeader eyebrow="Blog · October 19, 2026" title="Why we built Leadline, in our own words.">
         One paragraph from each of us on what we worked on and what makes this project different.
       </PageHeader>
-
-      <div className="grain relative overflow-hidden rounded-[2rem]">
-        <img src={img('writing.jpg')} alt="Hands typing a message on a laptop" className="aspect-[16/8] w-full object-cover" />
-      </div>
 
       <div className="mt-14 space-y-12">
         {TEAM.map((m) => (

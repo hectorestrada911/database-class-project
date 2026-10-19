@@ -30,7 +30,7 @@ export default function Docs() {
               </p>
             </>
           )
-          const cls = 'group rounded-3xl border border-line bg-paper p-6 transition hover:-translate-y-0.5 hover:shadow-lift'
+          const cls = 'group rounded-xl border border-line bg-paper p-6 transition hover:-translate-y-0.5 hover:shadow-lift'
           return to ? (
             <Link key={t} to={to} className={cls}>{inner}</Link>
           ) : (
@@ -75,7 +75,6 @@ export default function Docs() {
           </thead>
           <tbody>
             <tr><td>Code scaffolding</td><td>Generated first drafts of React pages and SQL functions</td><td>Reviewed every line, fixed bugs found in testing, rewrote scoring and constraints</td></tr>
-            <tr><td>Homepage images</td><td>Generated the four photographs with an image model</td><td>Picked a consistent warm palette and cropped them for each section</td></tr>
             <tr><td>In the product</td><td>Optional OpenAI calls find extra postings and polish a message</td><td>Every AI link is fetched and checked before it is stored. AI output is limited to facts the user gave and checked for the 300 character limit</td></tr>
             <tr><td>Writing</td><td>Helped draft documentation</td><td>Edited for accuracy against the real code and real measurements</td></tr>
           </tbody>

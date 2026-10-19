@@ -50,14 +50,14 @@ function H2({ n, children }: { n: number; children: React.ReactNode }) {
 
 export default function ProductDocument() {
   return (
-    <div className="bg-white text-ink">
+    <div className="light bg-paper text-ink">
       <style>{`
         @page { size: Letter; margin: 0.6in 0.6in 0.7in; }
         @media print { .no-print { display: none } .page-break { break-before: page } pre { white-space: pre-wrap } }
       `}</style>
       <div className="mx-auto max-w-[8.5in] px-8 py-10 print:px-0 print:py-0">
         {/* cover */}
-        <section className="flex min-h-[9.4in] flex-col justify-between rounded-[2rem] bg-ink p-12 text-cream print:rounded-none">
+        <section className="flex min-h-[9.4in] flex-col justify-between rounded-2xl bg-ink p-12 text-cream print:rounded-none">
           <Logo light />
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.2em] text-ember">Database Product Document</p>

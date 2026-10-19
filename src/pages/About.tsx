@@ -3,7 +3,6 @@ import { ArrowRight } from 'lucide-react'
 import { Eyebrow, PageHeader, btn } from '../components/ui'
 import { TEAM } from '../content/team'
 
-const img = (f: string) => `${import.meta.env.BASE_URL}img/${f}`
 
 export default function About() {
   return (
@@ -11,10 +10,6 @@ export default function About() {
       <PageHeader eyebrow="About Leadline" title={<>We help early career people <em className="text-ember">get a reply.</em></>}>
         Leadline is a hypothetical startup built for SDSU CS 514. It turns a role or a resume into freshly posted jobs, the right people to contact, and a message written for each of them.
       </PageHeader>
-
-      <div className="grain relative overflow-hidden rounded-[2.5rem]">
-        <img src={img('coffee-chat.jpg')} alt="Two people talking over coffee" className="aspect-[21/9] w-full object-cover" />
-      </div>
 
       <section className="mt-20 grid gap-12 md:grid-cols-3">
         <div>
@@ -43,7 +38,7 @@ export default function About() {
         <h2 className="mt-3 font-serif text-5xl">The people behind it</h2>
         <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {TEAM.map((m) => (
-            <div key={m.name} className={`rounded-3xl border p-6 ${m.placeholder ? 'border-dashed border-line' : 'border-line bg-paper'}`}>
+            <div key={m.name} className={`rounded-xl border p-6 ${m.placeholder ? 'border-dashed border-line' : 'border-line bg-paper'}`}>
               <div className="grid h-14 w-14 place-items-center rounded-full bg-ink font-serif text-2xl text-cream">
                 {m.name
                   .split(' ')
@@ -59,7 +54,7 @@ export default function About() {
         </div>
       </section>
 
-      <section className="mt-24 grid gap-10 rounded-[2.5rem] bg-ink p-10 text-cream md:grid-cols-2 md:p-14">
+      <section className="mt-24 grid gap-10 rounded-2xl bg-ink p-10 text-cream md:grid-cols-2 md:p-14">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ember">Future startup path</p>
           <h2 className="mt-3 font-serif text-5xl leading-tight">From class project to company.</h2>

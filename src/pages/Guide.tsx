@@ -47,7 +47,7 @@ export default function Guide() {
       </section>
       <ol className="mt-6 space-y-4">
         {STEPS.map((s, i) => (
-          <li key={s.t} className="grid grid-cols-[3rem_1fr] gap-4 rounded-3xl border border-line bg-paper p-6">
+          <li key={s.t} className="grid grid-cols-[3rem_1fr] gap-4 rounded-xl border border-line bg-paper p-6">
             <span className="font-serif text-4xl text-ember">{i + 1}</span>
             <div>
               <p className="text-lg font-semibold">{s.t}</p>

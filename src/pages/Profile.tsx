@@ -58,7 +58,7 @@ export default function ProfilePage() {
       </PageHeader>
 
       <div className="grid gap-8 md:grid-cols-[1.2fr_1fr]">
-        <form onSubmit={save} className="space-y-4 rounded-3xl border border-line bg-paper p-7">
+        <form onSubmit={save} className="space-y-4 rounded-xl border border-line bg-paper p-7">
           <label className="block text-sm font-medium">
             Your name
             <input className={`${input} mt-1.5`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Maya Patel" />
@@ -90,7 +90,7 @@ export default function ProfilePage() {
         </form>
 
         <div className="space-y-6">
-          <div className="rounded-3xl border border-line bg-paper p-7">
+          <div className="rounded-xl border border-line bg-paper p-7">
             <p className="font-semibold">Resume</p>
             {p?.resume ? (
               <>
@@ -117,12 +117,12 @@ export default function ProfilePage() {
             <input ref={fileRef} type="file" accept=".pdf,.txt,.md" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
           </div>
 
-          <div className="rounded-3xl bg-ink p-7 text-cream">
+          <div className="rounded-xl border border-line bg-paper p-7">
             <p className="flex items-center gap-2 font-semibold">
               <KeyRound className="h-4 w-4 text-ember" /> Your private workspace
             </p>
-            <p className="mt-2 text-sm text-cream/70">No account, no password. This key lives in your browser and is the only way to read your data.</p>
-            <code className="mt-4 block break-all rounded-xl bg-white/10 px-3 py-2 text-xs">{ws}</code>
+            <p className="mt-2 text-sm text-ink-soft">No account, no password. This key lives in your browser and is the only way to read your data.</p>
+            <code className="mt-4 block break-all rounded-xl bg-sand px-3 py-2 text-xs">{ws}</code>
           </div>
         </div>
       </div>

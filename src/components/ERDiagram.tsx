@@ -57,7 +57,7 @@ function edge(a: Entity, b: Entity) {
 export default function ERDiagram() {
   const byId = Object.fromEntries(ENTITIES.map((e) => [e.id, e]))
   return (
-    <figure className="overflow-x-auto rounded-3xl border border-line bg-white p-4">
+    <figure className="overflow-x-auto rounded-xl border border-line bg-paper p-4">
       <svg viewBox="0 0 1190 800" className="min-w-[900px]" fontFamily="Inter, sans-serif">
         {LINKS.map(([one, many]) => {
           const { from, to } = edge(byId[one], byId[many])

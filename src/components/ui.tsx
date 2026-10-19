@@ -2,16 +2,16 @@ import type { ReactNode } from 'react'
 
 export const btn = {
   primary:
-    'inline-flex items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-cream shadow-card transition hover:-translate-y-px hover:bg-ink-soft active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50',
+    'inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-ink px-4 text-sm font-medium text-cream transition hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-40',
   ember:
-    'inline-flex items-center justify-center gap-2 rounded-full bg-ember px-5 py-2.5 text-sm font-semibold text-white shadow-card transition hover:-translate-y-px hover:brightness-105 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50',
+    'inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-ink px-4 text-sm font-medium text-cream transition hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-40',
   ghost:
-    'inline-flex items-center justify-center gap-2 rounded-full border border-line bg-paper px-4 py-2 text-sm font-medium text-ink transition hover:border-ink/30 hover:bg-white disabled:opacity-50',
-  quiet: 'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-ink-soft transition hover:bg-sand hover:text-ink',
+    'inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-line bg-paper px-3.5 text-sm font-medium text-ink shadow-card transition hover:bg-sand disabled:opacity-40',
+  quiet: 'inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-ink-soft transition hover:bg-sand hover:text-ink',
 }
 
 export const input =
-  'w-full rounded-xl border border-line bg-white px-4 py-2.5 text-sm text-ink placeholder:text-muted/70 outline-none transition focus:border-ink/40 focus:ring-4 focus:ring-ink/5'
+  'w-full rounded-xl border border-line bg-paper px-4 py-2.5 text-sm text-ink placeholder:text-muted/70 outline-none transition focus:border-ink/40 focus:ring-4 focus:ring-ink/5'
 
 export function Chip({ children, tone = 'plain', onClick, active }: { children: ReactNode; tone?: 'plain' | 'good' | 'gap' | 'ember'; onClick?: () => void; active?: boolean }) {
   const tones = {
@@ -20,7 +20,7 @@ export function Chip({ children, tone = 'plain', onClick, active }: { children: 
     gap: 'border-dashed border-line bg-transparent text-muted',
     ember: 'border-ember/30 bg-ember-soft text-ember',
   }
-  const cls = `inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${active ? 'border-ink bg-ink text-cream' : tones[tone]}`
+  const cls = `inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium ${active ? 'border-ink bg-ink text-cream' : tones[tone]}`
   return onClick ? (
     <button type="button" onClick={onClick} className={`${cls} transition hover:border-ink/40`}>
       {children}
@@ -47,26 +47,26 @@ export function ScoreRing({ score, size = 44 }: { score: number; size?: number }
 }
 
 export function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ember">{children}</p>
+  return <p className="text-sm font-medium text-muted">{children}</p>
 }
 
 export function PageHeader({ eyebrow, title, children }: { eyebrow: string; title: ReactNode; children?: ReactNode }) {
   return (
-    <header className="rise mx-auto max-w-3xl pb-10 pt-14 text-center">
+    <header className="rise max-w-3xl pb-10 pt-16">
       <Eyebrow>{eyebrow}</Eyebrow>
-      <h1 className="mt-3 font-serif text-5xl leading-[1.05] sm:text-6xl">{title}</h1>
-      {children && <div className="mx-auto mt-5 max-w-2xl text-lg text-ink-soft">{children}</div>}
+      <h1 className="mt-2 font-serif text-4xl leading-[1.1] sm:text-5xl">{title}</h1>
+      {children && <div className="mt-4 max-w-2xl text-[17px] leading-relaxed text-ink-soft">{children}</div>}
     </header>
   )
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-3xl border border-line bg-paper shadow-card ${className}`}>{children}</div>
+  return <div className={`rounded-xl border border-line bg-paper shadow-card ${className}`}>{children}</div>
 }
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="rounded-3xl border border-dashed border-line px-6 py-14 text-center">
+    <div className="rounded-xl border border-dashed border-line px-6 py-14 text-center">
       <p className="font-serif text-2xl">{title}</p>
       {children && <div className="mx-auto mt-2 max-w-md text-sm text-muted">{children}</div>}
     </div>
@@ -84,12 +84,12 @@ export function Linkedin({ className = '' }: { className?: string }) {
 export function Logo({ light = false }: { light?: boolean }) {
   return (
     <span className={`inline-flex items-center gap-2 ${light ? 'text-cream' : 'text-ink'}`}>
-      <svg viewBox="0 0 64 64" className="h-7 w-7">
-        <rect width="64" height="64" rx="16" fill={light ? '#f6f1e8' : '#14213d'} />
-        <path d="M18 16v32h28" stroke={light ? '#14213d' : '#f6f1e8'} strokeWidth="6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="44" cy="22" r="6" fill="#e8603c" />
+      <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" aria-hidden="true">
+        <rect width="24" height="24" rx="6" fill="currentColor" />
+        <path d="M8 6.5v11h8.5" stroke={light ? '#0c0c0d' : 'var(--color-cream)'} strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="16.5" cy="8.5" r="1.9" fill="#3fb68b" />
       </svg>
-      <span className="font-serif text-2xl leading-none">Leadline</span>
+      <span className="font-serif text-[17px] leading-none tracking-tight">Leadline</span>
     </span>
   )
 }

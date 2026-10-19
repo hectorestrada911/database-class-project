@@ -43,7 +43,7 @@ function WebSearchCard({ role, level, onDone }: { role: string; level: Level; on
   }
 
   return (
-    <div className="rounded-3xl border border-line bg-paper p-5">
+    <div className="rounded-xl border border-line bg-paper p-5">
       <p className="flex items-center gap-2 text-sm font-semibold">
         <Sparkles className="h-4 w-4 text-ember" /> Search the whole web
       </p>
@@ -167,7 +167,7 @@ export default function Finder() {
   return (
     <div className="mx-auto max-w-7xl px-5 pb-10 pt-10">
       {/* search bar */}
-      <div className="rise rounded-[2rem] border border-line bg-paper p-4 shadow-card sm:p-5">
+      <div className="rise rounded-2xl border border-line bg-paper p-4 shadow-card sm:p-5">
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -175,7 +175,7 @@ export default function Finder() {
           }}
           className="flex flex-col gap-3 lg:flex-row"
         >
-          <label className="flex flex-1 items-center gap-3 rounded-full border border-line bg-white px-5 focus-within:border-ink/40 focus-within:ring-4 focus-within:ring-ink/5">
+          <label className="flex flex-1 items-center gap-3 rounded-full border border-line bg-paper px-5 focus-within:border-ink/40 focus-within:ring-4 focus-within:ring-ink/5">
             <Search className="h-5 w-5 text-muted" />
             <input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Role you want, e.g. software engineer" className="min-w-0 flex-1 bg-transparent py-3.5 text-base outline-none" />
           </label>
@@ -211,7 +211,7 @@ export default function Finder() {
                 setMaxAge(Number(e.target.value))
                 if (data) search({ maxAge: Number(e.target.value) })
               }}
-              className="rounded-full border border-line bg-white px-3 py-1 text-sm outline-none"
+              className="rounded-full border border-line bg-paper px-3 py-1 text-sm outline-none"
             >
               {AGES.map((a) => (
                 <option key={a.d} value={a.d}>
@@ -265,7 +265,7 @@ export default function Finder() {
         {loading && !data ? (
           <div className="space-y-3">
             {Array.from({ length: 6 }, (_, i) => (
-              <div key={i} className="skeleton h-28 rounded-3xl" />
+              <div key={i} className="skeleton h-28 rounded-xl" />
             ))}
           </div>
         ) : !data ? (
@@ -293,7 +293,7 @@ export default function Finder() {
                         tabIndex={0}
                         onClick={() => setOpenJob(j)}
                         onKeyDown={(e) => e.key === 'Enter' && setOpenJob(j)}
-                        className={`group flex cursor-pointer gap-4 rounded-3xl border bg-paper p-5 transition hover:-translate-y-0.5 hover:border-ink/25 hover:shadow-lift ${openJob?.job_id === j.job_id ? 'border-ink/40 shadow-lift' : 'border-line shadow-card'}`}
+                        className={`group flex cursor-pointer gap-4 rounded-xl border bg-paper p-5 transition hover:-translate-y-0.5 hover:border-ink/25 hover:shadow-lift ${openJob?.job_id === j.job_id ? 'border-ink/40 shadow-lift' : 'border-line shadow-card'}`}
                       >
                         <ScoreRing score={j.score} />
                         <div className="min-w-0 flex-1">
@@ -355,7 +355,7 @@ export default function Finder() {
             <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
               <WebSearchCard role={data.search.role_query} level={data.search.level_filter} onDone={() => search()} />
               {data.demand.length > 0 && (
-                <div className="rounded-3xl border border-line bg-paper p-5">
+                <div className="rounded-xl border border-line bg-paper p-5">
                   <p className="text-sm font-semibold">What these jobs ask for</p>
                   <p className="mt-1 text-xs text-muted">{data.search.used_resume ? 'Green means it is already on your resume.' : 'Upload a resume to see which you have.'}</p>
                   <ul className="mt-4 space-y-2">
@@ -372,9 +372,9 @@ export default function Finder() {
                 </div>
               )}
               {!profile?.resume && (
-                <div className="rounded-3xl bg-ink p-5 text-cream">
+                <div className="rounded-xl border border-line bg-paper p-5">
                   <p className="font-serif text-2xl leading-tight">Rank these against your resume.</p>
-                  <p className="mt-2 text-sm text-cream/70">Your resume is read in the browser and only its text is stored, linked to your private workspace.</p>
+                  <p className="mt-2 text-sm text-ink-soft">Your resume is read in the browser and only its text is stored, linked to your private workspace.</p>
                   <button onClick={() => fileRef.current?.click()} className={`${btn.ember} mt-4 w-full`}>
                     <FileUp className="h-4 w-4" /> Upload resume
                   </button>

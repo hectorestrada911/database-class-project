@@ -47,7 +47,7 @@ export default function PipelinePage() {
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {stats.map((s) => (
-          <div key={s.label} className="rounded-3xl border border-line bg-paper p-5">
+          <div key={s.label} className="rounded-xl border border-line bg-paper p-5">
             <p className="font-serif text-4xl tabular-nums">{s.value}</p>
             <p className="mt-1 text-xs uppercase tracking-widest text-muted">{s.label}</p>
           </div>
@@ -70,7 +70,7 @@ export default function PipelinePage() {
           {STAGES.map((s) => {
             const jobs = p?.jobs.filter((j) => j.stage === s.id) ?? []
             return (
-              <div key={s.id} className="min-w-56 rounded-3xl bg-sand/50 p-3">
+              <div key={s.id} className="min-w-56 rounded-xl bg-sand/50 p-3">
                 <p className="flex items-center gap-2 px-2 py-1 text-sm font-semibold">
                   <span className={`h-2 w-2 rounded-full ${STAGE_DOT[s.id]}`} /> {s.label}
                   <span className="ml-auto tabular-nums text-muted">{jobs.length}</span>
@@ -91,7 +91,7 @@ export default function PipelinePage() {
                           </span>
                         )}
                       </div>
-                      <select value={j.stage} onChange={(e) => move(j.job_id, e.target.value as Stage)} className="mt-2 w-full rounded-lg border border-line bg-white px-2 py-1 text-xs outline-none">
+                      <select value={j.stage} onChange={(e) => move(j.job_id, e.target.value as Stage)} className="mt-2 w-full rounded-lg border border-line bg-paper px-2 py-1 text-xs outline-none">
                         {STAGES.map((x) => (
                           <option key={x.id} value={x.id}>
                             {x.label}

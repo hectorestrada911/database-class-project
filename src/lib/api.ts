@@ -103,6 +103,8 @@ async function withWs<T>(fn: string, args: Record<string, unknown> = {}): Promis
 
 export const api = {
   pulse: () => rpc<Pulse>('market_pulse'),
+  latest: (limit = 8) =>
+    rpc<{ job_id: number; title: string; company: string; location: string; is_remote: boolean; level: string; posted_at: string; url: string }[]>('latest_jobs', { p_limit: limit }),
   profile: () => withWs<Profile>('get_profile'),
   updateProfile: (p: { name: string; school: string; gradYear: number | null; proof: string }) =>
     withWs<void>('update_profile', { p_name: p.name, p_school: p.school, p_grad_year: p.gradYear, p_proof: p.proof }),

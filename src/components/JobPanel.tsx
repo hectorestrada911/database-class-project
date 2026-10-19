@@ -17,7 +17,7 @@ interface Props {
 const STATUS_STYLE: Record<MessageStatus, string> = {
   draft: 'bg-sand text-ink-soft',
   sent: 'bg-ink text-cream',
-  replied: 'bg-sage text-white',
+  replied: 'bg-sage text-cream',
 }
 
 export default function JobPanel({ jobId, score, matched, profile, onClose, onSavedChange }: Props) {
@@ -106,8 +106,8 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
         <div className="space-y-4 p-8">
           <div className="skeleton h-8 w-2/3 rounded-xl" />
           <div className="skeleton h-5 w-1/3 rounded-xl" />
-          <div className="skeleton mt-8 h-40 rounded-3xl" />
-          <div className="skeleton h-56 rounded-3xl" />
+          <div className="skeleton mt-8 h-40 rounded-xl" />
+          <div className="skeleton h-56 rounded-xl" />
         </div>
       </Shell>
     )
@@ -216,7 +216,7 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
           <a href={job.url} target="_blank" rel="noreferrer" className={btn.primary}>
             Apply on {job.company} <ExternalLink className="h-4 w-4" />
           </a>
-          <select value={d.stage ?? ''} onChange={(e) => setStage(e.target.value as Stage | '')} className="rounded-full border border-line bg-white px-4 py-2.5 text-sm font-medium outline-none">
+          <select value={d.stage ?? ''} onChange={(e) => setStage(e.target.value as Stage | '')} className="rounded-full border border-line bg-paper px-4 py-2.5 text-sm font-medium outline-none">
             <option value="">Not in pipeline</option>
             {STAGES.map((s) => (
               <option key={s.id} value={s.id}>
@@ -249,7 +249,7 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
               const people = d.contacts.filter((c) => c.contact_role_id === r.contact_role_id)
               const kw = fillKeywords(r.search_keywords, { company: job.company, role: rt.role, team: rt.team, school: me.school })
               return (
-                <li key={r.contact_role_id} className={`rounded-2xl border transition ${active ? 'border-ink/40 bg-white shadow-card' : 'border-line bg-paper hover:border-ink/20'}`}>
+                <li key={r.contact_role_id} className={`rounded-2xl border transition ${active ? 'border-ink/40 bg-paper shadow-card' : 'border-line bg-paper hover:border-ink/20'}`}>
                   <button
                     className="flex w-full items-start gap-3 p-4 text-left"
                     onClick={() => {
@@ -258,7 +258,7 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
                       setEdited(false)
                     }}
                   >
-                    <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border ${active ? 'border-ember bg-ember text-white' : 'border-line'}`}>
+                    <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border ${active ? 'border-ember bg-ember text-cream' : 'border-line'}`}>
                       {active && <Check className="h-3 w-3" />}
                     </span>
                     <span className="min-w-0 flex-1">
@@ -283,7 +283,7 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
                       {people.length > 0 && (
                         <div className="flex flex-wrap gap-2">
                           {people.map((p) => (
-                            <span key={p.contact_id} className={`inline-flex items-center gap-2 rounded-full border py-1 pl-1 pr-2 text-sm ${p.contact_id === contactId ? 'border-ink bg-ink text-cream' : 'border-line bg-white'}`}>
+                            <span key={p.contact_id} className={`inline-flex items-center gap-2 rounded-full border py-1 pl-1 pr-2 text-sm ${p.contact_id === contactId ? 'border-ink bg-ink text-cream' : 'border-line bg-paper'}`}>
                               <button
                                 onClick={() => {
                                   setContactId(p.contact_id === contactId ? null : p.contact_id)
@@ -346,7 +346,7 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
                       setChannel(c)
                       setEdited(false)
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium transition ${channel === c ? 'bg-white text-ink shadow-card' : 'text-ink-soft'}`}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium transition ${channel === c ? 'bg-paper text-ink shadow-card' : 'text-ink-soft'}`}
                   >
                     {c === 'linkedin' ? <Linkedin className="h-4 w-4" /> : <Mail className="h-4 w-4" />}
                     {c === 'linkedin' ? 'LinkedIn' : 'Email'}
@@ -361,7 +361,7 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
                       setTone(t)
                       setEdited(false)
                     }}
-                    className={`rounded-full px-3 py-1.5 font-medium capitalize transition ${tone === t ? 'bg-white text-ink shadow-card' : 'text-ink-soft'}`}
+                    className={`rounded-full px-3 py-1.5 font-medium capitalize transition ${tone === t ? 'bg-paper text-ink shadow-card' : 'text-ink-soft'}`}
                   >
                     {t}
                   </button>
@@ -370,7 +370,7 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
             </div>
           </div>
 
-          <div className="mt-3 rounded-2xl border border-line bg-white">
+          <div className="mt-3 rounded-2xl border border-line bg-paper">
             <button onClick={() => setShowMe(!showMe)} className="flex w-full items-center justify-between px-4 py-3 text-sm">
               <span className="text-ink-soft">
                 From <span className="font-medium text-ink">{me.name || 'you'}</span>
@@ -516,7 +516,7 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
 function Shell({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <button aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/30 backdrop-blur-[2px]" />
+      <button aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/60" />
       <div className="slide-in relative h-full w-full max-w-2xl overflow-y-auto bg-cream shadow-lift">
         <button onClick={onClose} aria-label="Close panel" className="absolute right-4 top-4 z-10 rounded-full bg-paper p-2 text-muted shadow-card transition hover:text-ink">
           <X className="h-5 w-5" />

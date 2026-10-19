@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { ChevronDown } from 'lucide-react'
 import { Logo } from './ui'
 
 const REPO = 'https://github.com/hectorestrada911/database-class-project'
@@ -11,11 +12,47 @@ const appLinks = [
 ]
 
 const projectLinks = [
-  { to: '/about', label: 'About' },
-  { to: '/guide', label: 'Overview & Instructions' },
-  { to: '/blog', label: 'Blog' },
-  { to: '/docs', label: 'Source, Executable & Docs' },
+  { to: '/about', label: 'About', note: 'Team, mission, startup path' },
+  { to: '/guide', label: 'Overview & Instructions', note: 'How to use and run it' },
+  { to: '/blog', label: 'Blog', note: 'One paragraph from each of us' },
+  { to: '/docs', label: 'Source, Executable & Docs', note: 'GitHub, live app, technical PDF' },
 ]
+
+function ProjectMenu() {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const { pathname } = useLocation()
+  useEffect(() => setOpen(false), [pathname])
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [])
+  const active = projectLinks.some((l) => pathname.startsWith(l.to))
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen(!open)}
+        className={`inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-sm transition ${active ? 'text-ink' : 'text-muted hover:text-ink'}`}
+        aria-expanded={open}
+      >
+        CS 514 <ChevronDown className={`h-3.5 w-3.5 transition ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="rise absolute right-0 top-10 w-72 rounded-xl border border-line bg-paper p-1.5 shadow-lift">
+          {projectLinks.map((l) => (
+            <Link key={l.to} to={l.to} className="block rounded-lg px-3 py-2 transition hover:bg-sand">
+              <span className="block text-sm font-medium text-ink">{l.label}</span>
+              <span className="block text-xs text-muted">{l.note}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default function Layout() {
   const { pathname } = useLocation()
@@ -25,32 +62,27 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <div className="border-b border-ink/10 bg-ink text-cream">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-1 px-5 py-2 text-xs">
-          <span className="font-semibold tracking-wide text-cream/60">CS 514 · Phase 1 Draft Database Product</span>
-          {projectLinks.map((l) => (
-            <NavLink key={l.to} to={l.to} className={({ isActive }) => `transition hover:text-white ${isActive ? 'text-white underline underline-offset-4' : 'text-cream/80'}`}>
-              {l.label}
-            </NavLink>
-          ))}
-        </div>
-      </div>
-
-      <nav className="sticky top-0 z-30 border-b border-line/70 bg-cream/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5">
+      <nav className="sticky top-0 z-30 border-b border-line/80 bg-cream/80 backdrop-blur-lg">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-6">
           <Link to="/" aria-label="Leadline home">
             <Logo />
           </Link>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5">
             {appLinks.map((l) => (
               <NavLink
                 key={l.to}
                 to={l.to}
-                className={({ isActive }) => `rounded-full px-3.5 py-2 text-sm font-medium transition ${isActive ? 'bg-ink text-cream' : 'text-ink-soft hover:bg-sand hover:text-ink'}`}
+                className={({ isActive }) => `inline-flex h-8 items-center rounded-md px-2.5 text-sm transition ${isActive ? 'text-ink' : 'text-muted hover:text-ink'}`}
               >
                 {l.label}
               </NavLink>
             ))}
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            <ProjectMenu />
+            <Link to="/find" className="inline-flex h-8 items-center rounded-lg bg-ink px-3 text-sm font-medium text-cream transition hover:bg-ink/85">
+              Start free
+            </Link>
           </div>
         </div>
       </nav>
@@ -59,37 +91,38 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      <footer className="mt-24 border-t border-line bg-paper">
-        <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:grid-cols-[2fr_1fr_1fr]">
+      <footer className="mt-32 border-t border-line">
+        <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:grid-cols-[2fr_1fr_1fr]">
           <div>
             <Logo />
-            <p className="mt-4 max-w-sm text-sm text-muted">
-              Fresh jobs, the right people, and a first message worth reading. Built on PostgreSQL for SDSU CS 514, Fall 2026.
-            </p>
+            <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">Jobs posted today, the people who read the applications, and a first message worth answering.</p>
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted">Product</p>
-            <ul className="mt-3 space-y-2 text-sm">
+            <p className="text-sm font-medium">Product</p>
+            <ul className="mt-3 space-y-2 text-sm text-muted">
               {appLinks.map((l) => (
                 <li key={l.to}>
-                  <Link className="hover:text-ember" to={l.to}>{l.label}</Link>
+                  <Link className="hover:text-ink" to={l.to}>{l.label}</Link>
                 </li>
               ))}
             </ul>
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted">Class project</p>
-            <ul className="mt-3 space-y-2 text-sm">
+            <p className="text-sm font-medium">CS 514 project</p>
+            <ul className="mt-3 space-y-2 text-sm text-muted">
               {projectLinks.map((l) => (
                 <li key={l.to}>
-                  <Link className="hover:text-ember" to={l.to}>{l.label}</Link>
+                  <Link className="hover:text-ink" to={l.to}>{l.label}</Link>
                 </li>
               ))}
               <li>
-                <a className="hover:text-ember" href={REPO} target="_blank" rel="noreferrer">GitHub repository</a>
+                <a className="hover:text-ink" href={REPO} target="_blank" rel="noreferrer">GitHub</a>
               </li>
             </ul>
           </div>
+        </div>
+        <div className="border-t border-line">
+          <p className="mx-auto max-w-6xl px-6 py-5 text-xs text-muted">© 2026 Leadline. A San Diego State University CS 514 database project.</p>
         </div>
       </footer>
     </div>

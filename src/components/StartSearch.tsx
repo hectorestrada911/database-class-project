@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, FileUp, Loader2, Search } from 'lucide-react'
+import { ArrowRight, Loader2, Paperclip, Search } from 'lucide-react'
 import { uploadResume } from '../lib/flow'
 
-const SUGGESTIONS = ['Software engineer', 'Data analyst', 'Product manager', 'Machine learning engineer', 'Frontend engineer']
+const SUGGESTIONS = ['Software engineer', 'Data analyst', 'Product manager']
 
-export default function StartSearch({ dark = false }: { dark?: boolean }) {
+export default function StartSearch({ dark: _dark = false }: { dark?: boolean }) {
   const nav = useNavigate()
   const [role, setRole] = useState('')
   const [busy, setBusy] = useState(false)
@@ -34,40 +34,50 @@ export default function StartSearch({ dark = false }: { dark?: boolean }) {
           e.preventDefault()
           if (role.trim().length > 1) go(role)
         }}
-        className={`flex items-center gap-2 rounded-full border p-1.5 pl-5 shadow-lift transition focus-within:ring-4 ${dark ? 'border-white/15 bg-white/10 focus-within:ring-white/10' : 'border-line bg-white focus-within:ring-ink/5'}`}
+        className={`flex h-12 items-center gap-2 rounded-xl border pl-3.5 pr-1.5 transition focus-within:ring-4 $1`}
       >
-        <Search className={`h-5 w-5 shrink-0 ${dark ? 'text-cream/60' : 'text-muted'}`} />
+        <Search className={`h-4 w-4 shrink-0 $1`} />
         <input
           value={role}
           onChange={(e) => setRole(e.target.value)}
-          placeholder="What role do you want? e.g. software engineer"
-          className={`min-w-0 flex-1 bg-transparent py-2 text-base outline-none ${dark ? 'text-cream placeholder:text-cream/50' : 'placeholder:text-muted/70'}`}
+          placeholder="Role you want, e.g. software engineer"
+          className={`min-w-0 flex-1 bg-transparent text-[15px] outline-none ${'text-ink placeholder:text-muted'}`}
           aria-label="Role you want"
         />
-        <button type="submit" disabled={role.trim().length < 2 || busy} className="inline-flex items-center gap-2 rounded-full bg-ember px-5 py-3 text-sm font-semibold text-white transition hover:brightness-105 disabled:opacity-60">
-          Find jobs <ArrowRight className="h-4 w-4" />
-        </button>
-      </form>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
           disabled={busy}
-          className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 font-medium transition ${dark ? 'border-white/20 text-cream hover:bg-white/10' : 'border-ink/15 bg-paper hover:border-ink/40'}`}
+          title="Match against your resume"
+          className={`hidden h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm transition sm:inline-flex $1`}
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
-          {busy ? 'Reading your resume…' : 'Or drop in your resume'}
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
+          {busy ? 'Reading…' : 'Resume'}
+        </button>
+        <button type="submit" disabled={role.trim().length < 2 || busy} className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-sm font-medium transition disabled:opacity-40 $1`}>
+          Search <ArrowRight className="h-3.5 w-3.5" />
         </button>
         <input ref={fileRef} type="file" accept=".pdf,.txt,.md" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-        <span className={dark ? 'text-cream/50' : 'text-muted'}>Try</span>
-        {SUGGESTIONS.slice(0, 3).map((s) => (
-          <button key={s} type="button" onClick={() => go(s)} className={`rounded-full px-2.5 py-1 underline-offset-4 transition hover:underline ${dark ? 'text-cream/80' : 'text-ink-soft'}`}>
-            {s}
-          </button>
+      </form>
+
+      <p className={`mt-3 flex flex-wrap items-center gap-x-1 text-sm $1`}>
+        Try{" "}
+        {SUGGESTIONS.map((s, i) => (
+          <span key={s}>
+            <button type="button" onClick={() => go(s)} className={`underline decoration-1 underline-offset-4 transition $1`}>
+              {s.toLowerCase()}
+            </button>
+            {i < SUGGESTIONS.length - 1 ? ", " : ""}
+          </span>
         ))}
-      </div>
-      {error && <p className="mt-3 text-sm text-ember">{error}</p>}
+        <span className="sm:hidden">
+          , or{' '}
+          <button type="button" onClick={() => fileRef.current?.click()} className="underline underline-offset-4">
+            upload a resume
+          </button>
+        </span>
+      </p>
+      {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
     </div>
   )
 }
