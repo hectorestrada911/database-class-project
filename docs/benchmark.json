@@ -1,0 +1,43 @@
+{
+  "measured_at": "2026-10-19T22:25:04.032Z",
+  "jobs": 9037,
+  "runs": 7,
+  "rows": [
+    {
+      "case": "Title search: jobs whose title matches 'software engineer'",
+      "index": "jobs_title_doc_idx",
+      "with_ms": 0.846,
+      "without_ms": 2.765,
+      "speedup": 3.3,
+      "plan_with": "Bitmap Heap Scan > Bitmap Index Scan",
+      "plan_without": "Seq Scan"
+    },
+    {
+      "case": "Freshness: open jobs posted in the last 24 hours, newest first",
+      "index": "jobs_open_posted_idx",
+      "with_ms": 0.116,
+      "without_ms": 3.487,
+      "speedup": 30.1,
+      "plan_with": "Limit > Index Scan",
+      "plan_without": "Limit > Sort > Seq Scan"
+    },
+    {
+      "case": "Skill demand: jobs that ask for PostgreSQL",
+      "index": "job_skills_skill_idx",
+      "with_ms": 0.128,
+      "without_ms": 2.113,
+      "speedup": 16.5,
+      "plan_with": "Aggregate > Seq Scan > Index Only Scan",
+      "plan_without": "Aggregate > Seq Scan > Index Only Scan"
+    },
+    {
+      "case": "Company page: open jobs for one company",
+      "index": "jobs_company_idx",
+      "with_ms": 0.062,
+      "without_ms": 0.06,
+      "speedup": 1,
+      "plan_with": "Index Scan > Limit > Index Only Scan",
+      "plan_without": "Index Scan > Limit > Index Only Scan"
+    }
+  ]
+}

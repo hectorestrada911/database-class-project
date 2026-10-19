@@ -1,0 +1,400 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { skillLabel } from '../lib/skills'
+import { useSearchParams } from 'react-router-dom'
+import { Bookmark, BookmarkCheck, FileText, FileUp, Globe, Loader2, MapPin, Search, SlidersHorizontal, Sparkles, Wifi } from 'lucide-react'
+import JobPanel from '../components/JobPanel'
+import { Chip, Empty, ScoreRing, btn } from '../components/ui'
+import { LEVELS, ago, ai, api, type JobResult, type Level, type Profile, type SearchResponse } from '../lib/api'
+import { lastSearch, uploadResume } from '../lib/flow'
+
+const AGES = [
+  { d: 1, label: '24 hours' },
+  { d: 3, label: '3 days' },
+  { d: 7, label: '7 days' },
+  { d: 14, label: '14 days' },
+  { d: 30, label: '30 days' },
+]
+
+function WebSearchCard({ role, level, onDone }: { role: string; level: Level; onDone: () => void }) {
+  const [enabled, setEnabled] = useState<boolean | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+
+  useEffect(() => {
+    ai.health().then((h) => setEnabled(h.openai))
+  }, [])
+
+  async function go() {
+    setBusy(true)
+    setNote('')
+    try {
+      const r = await ai.discover(role, level)
+      setNote(
+        r.inserted
+          ? `Added ${r.inserted} new ${r.inserted === 1 ? 'posting' : 'postings'} from ${r.companies} ${r.companies === 1 ? 'company' : 'companies'}. ${r.suggested - r.verified} dead links were thrown out.`
+          : `Checked ${r.suggested} links. Nothing new that we don't already have.`,
+      )
+      onDone()
+    } catch (e) {
+      setNote((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="rounded-3xl border border-line bg-paper p-5">
+      <p className="flex items-center gap-2 text-sm font-semibold">
+        <Sparkles className="h-4 w-4 text-ember" /> Search the whole web
+      </p>
+      <p className="mt-1 text-xs leading-relaxed text-muted">
+        AI looks beyond the company boards we track for “{role}” postings from the last 7 days. We open every link before saving it.
+      </p>
+      <button onClick={go} disabled={busy || !enabled} className={`${btn.primary} mt-4 w-full`}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Globe className="h-4 w-4" />}
+        {busy ? 'Searching, about a minute…' : 'Find more with AI'}
+      </button>
+      {enabled === false && <p className="mt-2 text-xs text-muted">Add OPENAI_API_KEY to .env to turn this on.</p>}
+      {note && <p className="mt-3 text-xs text-ink-soft">{note}</p>}
+    </div>
+  )
+}
+
+const LEVEL_LABEL: Record<string, string> = { intern: 'Intern', new_grad: 'New grad', junior: 'Early career', mid: 'Mid', senior: 'Senior', staff: 'Staff+' }
+
+export default function Finder() {
+  const [params, setParams] = useSearchParams()
+  const [role, setRole] = useState(params.get('role') || '')
+  const [level, setLevel] = useState<Level>('any')
+  const [remoteOnly, setRemoteOnly] = useState(false)
+  const [maxAge, setMaxAge] = useState(14)
+  const [useResume, setUseResume] = useState(true)
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [data, setData] = useState<SearchResponse | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [error, setError] = useState('')
+  const [openJob, setOpenJob] = useState<JobResult | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const started = useRef(false)
+
+  const run = useCallback(
+    async (o: { role: string; resumeId: number | null; level: Level; remoteOnly: boolean; maxAge: number }) => {
+      if (o.role.trim().length < 2) return
+      setLoading(true)
+      setError('')
+      try {
+        const res = await api.search({ role: o.role, resumeId: o.resumeId, level: o.level, remoteOnly: o.remoteOnly, maxAgeDays: o.maxAge })
+        setData(res)
+        lastSearch.set(res.search.search_id)
+        setParams({ role: o.role }, { replace: true })
+      } catch (e) {
+        setError((e as Error).message)
+      } finally {
+        setLoading(false)
+      }
+    },
+    [setParams],
+  )
+
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    api
+      .profile()
+      .then((p) => {
+        setProfile(p)
+        const initial = params.get('role')
+        if (initial) {
+          const lv: Level = p.grad_year && p.grad_year >= new Date().getFullYear() ? 'new_grad' : 'any'
+          setLevel(lv)
+          run({ role: initial, resumeId: p.resume?.resume_id ?? null, level: lv, remoteOnly: false, maxAge: 14 })
+        } else {
+          const prev = lastSearch.get()
+          if (prev)
+            api
+              .getSearch(prev)
+              .then((r) => {
+                setData(r)
+                setRole(r.search.role_query)
+                setLevel(r.search.level_filter)
+                setRemoteOnly(r.search.remote_only)
+                setMaxAge(r.search.max_age_days)
+              })
+              .catch(() => {})
+        }
+      })
+      .catch((e) => setError((e as Error).message))
+  }, [params, run])
+
+  async function onFile(file: File | undefined) {
+    if (!file) return
+    setUploading(true)
+    setError('')
+    try {
+      const up = await uploadResume(file)
+      const p = await api.profile()
+      setProfile(p)
+      setUseResume(true)
+      const r = role.trim() || up.role || 'software engineer'
+      setRole(r)
+      await run({ role: r, resumeId: up.resumeId, level, remoteOnly, maxAge })
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const search = (patch: Partial<{ level: Level; remoteOnly: boolean; maxAge: number; useResume: boolean }> = {}) => {
+    const next = { level, remoteOnly, maxAge, useResume, ...patch }
+    run({ role, resumeId: next.useResume ? (profile?.resume?.resume_id ?? null) : null, level: next.level, remoteOnly: next.remoteOnly, maxAge: next.maxAge })
+  }
+
+  const markSaved = (jobId: number, saved: boolean) =>
+    setData((d) => (d ? { ...d, results: d.results.map((r) => (r.job_id === jobId ? { ...r, saved } : r)) } : d))
+
+  async function toggleSave(job: JobResult) {
+    markSaved(job.job_id, !job.saved)
+    try {
+      if (job.saved) await api.unsave(job.job_id)
+      else await api.setStage(job.job_id, 'saved')
+    } catch {
+      markSaved(job.job_id, job.saved)
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-5 pb-10 pt-10">
+      {/* search bar */}
+      <div className="rise rounded-[2rem] border border-line bg-paper p-4 shadow-card sm:p-5">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            search()
+          }}
+          className="flex flex-col gap-3 lg:flex-row"
+        >
+          <label className="flex flex-1 items-center gap-3 rounded-full border border-line bg-white px-5 focus-within:border-ink/40 focus-within:ring-4 focus-within:ring-ink/5">
+            <Search className="h-5 w-5 text-muted" />
+            <input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Role you want, e.g. software engineer" className="min-w-0 flex-1 bg-transparent py-3.5 text-base outline-none" />
+          </label>
+          <button type="submit" disabled={loading || role.trim().length < 2} className={`${btn.ember} px-7 py-3.5`}>
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Find fresh jobs
+          </button>
+        </form>
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 px-1 text-sm">
+          <span className="inline-flex items-center gap-1.5 text-muted">
+            <SlidersHorizontal className="h-4 w-4" /> Level
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {LEVELS.map((l) => (
+              <Chip
+                key={l.id}
+                active={level === l.id}
+                onClick={() => {
+                  setLevel(l.id)
+                  if (data) search({ level: l.id })
+                }}
+              >
+                {l.label}
+              </Chip>
+            ))}
+          </div>
+          <span className="hidden h-5 w-px bg-line sm:block" />
+          <label className="inline-flex items-center gap-2 text-ink-soft">
+            Posted within
+            <select
+              value={maxAge}
+              onChange={(e) => {
+                setMaxAge(Number(e.target.value))
+                if (data) search({ maxAge: Number(e.target.value) })
+              }}
+              className="rounded-full border border-line bg-white px-3 py-1 text-sm outline-none"
+            >
+              {AGES.map((a) => (
+                <option key={a.d} value={a.d}>
+                  {a.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="inline-flex cursor-pointer items-center gap-2 text-ink-soft">
+            <input
+              type="checkbox"
+              checked={remoteOnly}
+              onChange={(e) => {
+                setRemoteOnly(e.target.checked)
+                if (data) search({ remoteOnly: e.target.checked })
+              }}
+              className="h-4 w-4 accent-[var(--color-ink)]"
+            />
+            Remote only
+          </label>
+
+          <div className="ml-auto flex items-center gap-2">
+            {profile?.resume ? (
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-sage/30 bg-sage-soft px-3 py-1.5 text-sage">
+                <input
+                  type="checkbox"
+                  checked={useResume}
+                  onChange={(e) => {
+                    setUseResume(e.target.checked)
+                    if (data) search({ useResume: e.target.checked })
+                  }}
+                  className="h-3.5 w-3.5 accent-[var(--color-sage)]"
+                />
+                <FileText className="h-4 w-4" />
+                <span className="max-w-40 truncate font-medium">{profile.resume.file_name}</span>
+              </label>
+            ) : null}
+            <button type="button" onClick={() => fileRef.current?.click()} className={btn.quiet} disabled={uploading}>
+              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
+              {profile?.resume ? 'Replace resume' : 'Match to my resume'}
+            </button>
+            <input ref={fileRef} type="file" accept=".pdf,.txt,.md" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+          </div>
+        </div>
+      </div>
+
+      {error && <p className="mt-4 rounded-2xl bg-ember-soft px-4 py-3 text-sm text-ember">{error}</p>}
+
+      {/* results */}
+      <div className="mt-10">
+        {loading && !data ? (
+          <div className="space-y-3">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="skeleton h-28 rounded-3xl" />
+            ))}
+          </div>
+        ) : !data ? (
+          <Empty title="Tell us the role you want.">Type a job title above, or upload your resume and we'll pick the role and rank every match against your skills.</Empty>
+        ) : (
+          <div className={`grid gap-10 lg:grid-cols-[1fr_18rem] ${loading ? 'opacity-60 transition' : ''}`}>
+            <div>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h1 className="font-serif text-4xl">
+                  {data.results.length} fresh {data.results.length === 1 ? 'role' : 'roles'} <span className="text-muted">for</span> <em>{data.search.role_query}</em>
+                </h1>
+                <p className="text-sm text-muted">{data.search.used_resume ? 'Ranked by resume fit and freshness' : 'Ranked by title match and freshness'}</p>
+              </div>
+
+              {data.results.length === 0 ? (
+                <div className="mt-6">
+                  <Empty title="Nothing that fresh yet.">Try a broader title, a longer posting window, or "Any level". New jobs arrive every few hours.</Empty>
+                </div>
+              ) : (
+                <ul className="mt-6 space-y-3">
+                  {data.results.map((j, i) => (
+                    <li key={j.job_id} className="rise" style={{ animationDelay: `${Math.min(i, 10) * 0.03}s` }}>
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setOpenJob(j)}
+                        onKeyDown={(e) => e.key === 'Enter' && setOpenJob(j)}
+                        className={`group flex cursor-pointer gap-4 rounded-3xl border bg-paper p-5 transition hover:-translate-y-0.5 hover:border-ink/25 hover:shadow-lift ${openJob?.job_id === j.job_id ? 'border-ink/40 shadow-lift' : 'border-line shadow-card'}`}
+                      >
+                        <ScoreRing score={j.score} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                            <span className={`inline-flex items-center gap-1 font-semibold ${j.hours_ago <= 48 ? 'text-sage' : 'text-muted'}`}>
+                              {j.hours_ago <= 48 && <span className="h-1.5 w-1.5 rounded-full bg-sage" />}
+                              Posted {ago(j.posted_at)}
+                            </span>
+                            {LEVEL_LABEL[j.level] && <span className="text-muted">{LEVEL_LABEL[j.level]}</span>}
+                          </div>
+                          <p className="mt-1 truncate text-lg font-semibold group-hover:text-ember">{j.title}</p>
+                          <p className="flex flex-wrap items-center gap-x-3 text-sm text-ink-soft">
+                            <span className="font-medium">{j.company}</span>
+                            <span className="inline-flex items-center gap-1 text-muted">
+                              {j.is_remote ? <Wifi className="h-3.5 w-3.5" /> : <MapPin className="h-3.5 w-3.5" />}
+                              <span className="max-w-72 truncate">{j.location || 'United States'}</span>
+                            </span>
+                          </p>
+                          {(j.matched.length > 0 || j.missing.length > 0) && (
+                            <div className="mt-3 flex flex-wrap gap-1.5">
+                              {j.matched.slice(0, 5).map((s) => (
+                                <Chip key={s} tone="good">
+                                  {skillLabel(s)}
+                                </Chip>
+                              ))}
+                              {data.search.used_resume &&
+                                j.missing.slice(0, 3).map((s) => (
+                                  <Chip key={s} tone="gap">
+                                    + {skillLabel(s)}
+                                  </Chip>
+                                ))}
+                              {!data.search.used_resume &&
+                                j.missing.slice(0, 5).map((s) => (
+                                  <Chip key={s} tone="plain">
+                                    {skillLabel(s)}
+                                  </Chip>
+                                ))}
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            toggleSave(j)
+                          }}
+                          className="self-start rounded-full p-2 text-muted transition hover:bg-sand hover:text-ink"
+                          aria-label={j.saved ? 'Remove from pipeline' : 'Save to pipeline'}
+                          title={j.saved ? 'Saved to pipeline' : 'Save to pipeline'}
+                        >
+                          {j.saved ? <BookmarkCheck className="h-5 w-5 text-ember" /> : <Bookmark className="h-5 w-5" />}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+              <WebSearchCard role={data.search.role_query} level={data.search.level_filter} onDone={() => search()} />
+              {data.demand.length > 0 && (
+                <div className="rounded-3xl border border-line bg-paper p-5">
+                  <p className="text-sm font-semibold">What these jobs ask for</p>
+                  <p className="mt-1 text-xs text-muted">{data.search.used_resume ? 'Green means it is already on your resume.' : 'Upload a resume to see which you have.'}</p>
+                  <ul className="mt-4 space-y-2">
+                    {data.demand.map((d) => (
+                      <li key={d.name} className="flex items-center justify-between text-sm">
+                        <span className={`${d.have ? 'font-medium text-sage' : ''}`}>
+                          {d.have ? '✓ ' : ''}
+                          {skillLabel(d.name)}
+                        </span>
+                        <span className="tabular-nums text-muted">{d.jobs}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {!profile?.resume && (
+                <div className="rounded-3xl bg-ink p-5 text-cream">
+                  <p className="font-serif text-2xl leading-tight">Rank these against your resume.</p>
+                  <p className="mt-2 text-sm text-cream/70">Your resume is read in the browser and only its text is stored, linked to your private workspace.</p>
+                  <button onClick={() => fileRef.current?.click()} className={`${btn.ember} mt-4 w-full`}>
+                    <FileUp className="h-4 w-4" /> Upload resume
+                  </button>
+                </div>
+              )}
+            </aside>
+          </div>
+        )}
+      </div>
+
+      {openJob && (
+        <JobPanel
+          jobId={openJob.job_id}
+          score={openJob.score}
+          matched={openJob.matched}
+          profile={profile}
+          onClose={() => setOpenJob(null)}
+          onSavedChange={(saved) => markSaved(openJob.job_id, saved)}
+        />
+      )}
+    </div>
+  )
+}
