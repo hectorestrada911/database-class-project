@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
 import StartSearch from '../components/StartSearch'
-import { api, ago, type Pulse } from '../lib/api'
-import { roleAndTeam } from '../lib/messages'
+import { api, ago, type JobDetail, type Pulse } from '../lib/api'
+import { draftMessage, roleAndTeam } from '../lib/messages'
 import { FREE_NOTES, PRO_PRICE, openPaywall } from '../lib/plan'
 
 type Latest = Awaited<ReturnType<typeof api.latest>>
@@ -25,7 +26,93 @@ function useCountUp(n: number | undefined) {
   return v
 }
 
-const EXAMPLE = `Hi Jordan, I saw Figma just posted the Software Engineer role. I'm an SDSU '26 grad who works in TypeScript and React. I built a scheduling app that 2,000 students use every week. Would you be open to a quick chat?`
+const ROTATE_MS = 7000
+
+// Skills too generic to make a note sound specific.
+const GENERIC = /^(performance|debugging|code review|security|system design|unit testing|agile|data structures|object oriented|api design|communication|leadership|testing)$/i
+
+// Board names are sometimes "Company - Division" or "Company USA".
+const tidy = (name: string) => name.replace(/\s+-\s+.*$/, '').replace(/\s+(USA|US|Inc\.?|LLC)$/i, '').trim()
+
+/**
+ * The product, shown on one real job: posted hours ago, who to reach there,
+ * and the note. Cycles through today's postings. Nothing here is invented;
+ * the job, the company and the skills come from the database, and the person
+ * is a role, never a name.
+ */
+function LiveExample({ jobs }: { jobs: Latest }) {
+  const [i, setI] = useState(0)
+  const [detail, setDetail] = useState<JobDetail | null>(null)
+  const [fade, setFade] = useState(true)
+  const job = jobs[i]
+
+  useEffect(() => {
+    if (jobs.length < 2) return
+    const t = setInterval(() => {
+      setFade(false)
+      setTimeout(() => {
+        setI((x) => (x + 1) % jobs.length)
+        setFade(true)
+      }, 260)
+    }, ROTATE_MS)
+    return () => clearInterval(t)
+  }, [jobs.length])
+
+  useEffect(() => {
+    if (!job) return
+    let live = true
+    api.job(job.job_id).then((d) => live && setDetail(d)).catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [job])
+
+  if (!job) return null
+  const role = detail?.roles?.[0]
+  const skills = detail?.job.job_id === job.job_id ? detail.skills.filter((s) => !GENERIC.test(s)) : []
+  const note = draftMessage({
+    channel: 'linkedin',
+    roleLabel: role?.label ?? 'Technical Recruiter',
+    contactName: '',
+    company: job.company,
+    jobTitle: job.title,
+    level: job.level,
+    matched: skills.slice(0, 2),
+    sender: { name: '', school: '', gradYear: null, proof: '' },
+    tone: 'warm',
+  }).body
+  const target = roleAndTeam(job.title).role
+
+  return (
+    <div className={`transition-opacity duration-300 ${fade ? 'opacity-100' : 'opacity-0'}`}>
+      <div className="grid gap-x-6 gap-y-5 sm:grid-cols-[7rem_1fr]">
+        <p className="text-sm text-muted">The job</p>
+        <div>
+          <p className="text-sm text-sage">Posted {ago(job.posted_at)}</p>
+          <p className="mt-0.5 text-[17px] text-ink">
+            {job.title} <span className="text-ink-soft">at {job.company}</span>
+          </p>
+          <p className="text-sm text-muted">{job.is_remote ? 'Remote, US' : job.location}</p>
+        </div>
+
+        <p className="text-sm text-muted">The person</p>
+        <div>
+          <p className="text-[17px] text-ink">{role?.label ?? 'Technical Recruiter'} at {job.company}</p>
+          <p className="text-sm text-muted">{role?.why ?? 'Owns the pipeline for this role and can move you to a hiring manager in a day.'}</p>
+        </div>
+
+        <p className="text-sm text-muted">The note</p>
+        <div>
+          <p className="text-[17px] leading-relaxed text-ink">{note}</p>
+          <p className="mt-2 text-sm text-muted">{note.length} characters, fits a LinkedIn connection request. Add your resume and it's written from you.</p>
+        </div>
+      </div>
+      <Link to={`/find?role=${encodeURIComponent(target)}`} className="mt-7 inline-flex h-10 items-center gap-2 rounded-lg bg-ink px-4 text-sm font-medium text-cream transition hover:bg-ink/85">
+        Do this for {target} <ArrowRight className="h-4 w-4" />
+      </Link>
+    </div>
+  )
+}
 
 export default function Home() {
   const [pulse, setPulse] = useState<Pulse | null>(null)
@@ -35,8 +122,11 @@ export default function Home() {
 
   useEffect(() => {
     api.pulse().then(setPulse).catch(() => {})
-    api.latest(10).then(setLatest).catch(() => {})
+    api.latest(8).then(setLatest).catch(() => {})
   }, [])
+
+  const companies = [...new Set((pulse?.top_companies ?? []).map((c) => tidy(c.company)))].slice(0, 6)
+  const more = pulse ? Math.max(0, pulse.companies_hiring - companies.length) : 0
 
   return (
     <div className="mx-auto max-w-2xl px-6">
@@ -72,8 +162,31 @@ export default function Home() {
         <section className="border-t border-line pt-6">
           <div className="flex items-center justify-between text-sm">
             <span className="inline-flex items-center gap-2 text-ink-soft">
-              <span className="h-1.5 w-1.5 rounded-full bg-ember" /> Just posted
+              <span className="live-dot" aria-hidden /> Right now
             </span>
+            <span className="text-muted">What you get, on a job posted today</span>
+          </div>
+          <div className="mt-6">
+            <LiveExample jobs={latest.slice(0, 6)} />
+          </div>
+        </section>
+      )}
+
+      {companies.length > 0 && (
+        <section className="mt-20 border-t border-line pt-6">
+          <p className="text-sm text-ink-soft">Hiring this week</p>
+          <p className="mt-3 text-[17px] leading-relaxed text-ink">
+            {companies.join(', ')}
+            {more > 0 && <span className="text-muted"> and {more.toLocaleString()} more companies</span>}
+          </p>
+          <p className="mt-2 text-sm text-muted">Pulled from company career pages every six hours. Jobs that close drop out on their own.</p>
+        </section>
+      )}
+
+      {latest.length > 0 && (
+        <section className="mt-20 border-t border-line pt-6">
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-ink-soft">Just posted</span>
             <Link to="/find" className="text-muted hover:text-ink">All jobs →</Link>
           </div>
           <ul className="mt-3 divide-y divide-line">
@@ -94,15 +207,7 @@ export default function Home() {
         </section>
       )}
 
-      <section className="mt-24 border-t border-line pt-6">
-        <p className="text-sm text-ink-soft">What you send</p>
-        <p className="mt-4 max-w-xl text-[17px] leading-relaxed text-ink">{EXAMPLE}</p>
-        <p className="mt-3 text-sm text-muted">
-          To a technical recruiter · {EXAMPLE.length} characters, fits a LinkedIn connection note · written from your resume and the posting
-        </p>
-      </section>
-
-      <section id="pricing" className="mt-24 border-t border-line pt-6">
+      <section id="pricing" className="mt-20 border-t border-line pt-6">
         <p className="text-sm text-ink-soft">Pricing</p>
         <dl className="mt-4 divide-y divide-line">
           {[
