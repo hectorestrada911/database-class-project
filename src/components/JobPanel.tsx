@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { skillLabel } from '../lib/skills'
-import { Check, ChevronDown, Copy, ExternalLink, Loader2, Mail, Plus, RefreshCw, Search, Send, Sparkles, Trash2, UserRound, X } from 'lucide-react'
+import { Check, ChevronDown, Copy, ExternalLink, Loader2, Lock, Mail, Plus, RefreshCw, Search, Send, Sparkles, Trash2, UserRound, X } from 'lucide-react'
 import { Chip, Linkedin, ScoreRing, btn, input } from './ui'
 import { STAGES, ago, ai, api, type Channel, type Contact, type ContactRole, type JobDetail, type MessageStatus, type Profile, type Stage } from '../lib/api'
 import { draftMessage, fillKeywords, googleXrayUrl, linkedinSearchUrl, roleAndTeam } from '../lib/messages'
+import { noteUnlocked, openPaywall, useFreeNote, usePlan } from '../lib/plan'
 
 interface Props {
   jobId: number
@@ -40,6 +41,7 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
   const [aiOn, setAiOn] = useState(false)
   const [aiBusy, setAiBusy] = useState(false)
   const [aiNote, setAiNote] = useState('')
+  const plan = usePlan()
 
   useEffect(() => {
     ai.health().then((h) => setAiOn(h.openai))
@@ -93,6 +95,12 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
       setSubject(draft.subject ?? '')
     }
   }, [draft, edited])
+
+  // The first free notes are counted the moment a job's note is shown.
+  useEffect(() => {
+    if (draft) useFreeNote(jobId)
+  }, [draft, jobId])
+  const gated = !!draft && !noteUnlocked(jobId)
 
   if (error)
     return (
@@ -343,6 +351,7 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
                   <button
                     key={c}
                     onClick={() => {
+                      if (c === 'email' && !plan.pro) return openPaywall('email')
                       setChannel(c)
                       setEdited(false)
                     }}
@@ -350,6 +359,7 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
                   >
                     {c === 'linkedin' ? <Linkedin className="h-4 w-4" /> : <Mail className="h-4 w-4" />}
                     {c === 'linkedin' ? 'LinkedIn' : 'Email'}
+                    {c === 'email' && !plan.pro && <Lock className="h-3 w-3 text-muted" />}
                   </button>
                 ))}
               </div>
@@ -414,36 +424,68 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
               placeholder="Subject"
             />
           )}
-          <textarea
-            value={body}
-            onChange={(e) => {
-              setBody(e.target.value)
-              setEdited(true)
-            }}
-            rows={channel === 'email' ? 12 : 6}
-            className={`${input} mt-3 resize-y text-[15px] leading-relaxed`}
-          />
-          <div className="mt-2 flex items-center justify-between text-xs">
+          {gated ? (
+            <div className="relative mt-3 overflow-hidden rounded-xl border border-line bg-paper">
+              <p aria-hidden className="select-none px-4 py-3 text-[15px] leading-relaxed text-ink blur-[7px]">
+                {body}
+              </p>
+              <div className="absolute inset-0 grid place-items-center bg-gradient-to-t from-paper via-paper/80 to-paper/30 p-5">
+                <div className="max-w-sm text-center">
+                  <Lock className="mx-auto h-5 w-5 text-muted" />
+                  <p className="mt-3 font-serif text-xl leading-snug">
+                    Your note to {contact?.full_name || (role?.label || 'them').toLowerCase()} at {job.company} is ready.
+                  </p>
+                  <p className="mt-2 text-sm text-ink-soft">You've used your {plan.used} free notes. Pro writes one for every job you open.</p>
+                  <button onClick={() => openPaywall('notes')} className={`${btn.primary} mt-5 h-10 px-5`}>
+                    Unlock with Pro
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              <textarea
+                value={body}
+                onChange={(e) => {
+                  setBody(e.target.value)
+                  setEdited(true)
+                }}
+                rows={channel === 'email' ? 12 : 6}
+                className={`${input} mt-3 resize-y text-[15px] leading-relaxed`}
+              />
+              <div className="mt-2 flex items-center justify-between text-xs">
+                <button
+                  onClick={() => setEdited(false)}
+                  className={`inline-flex items-center gap-1 text-muted hover:text-ink ${edited ? '' : 'invisible'}`}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" /> Rewrite from scratch
+                </button>
+                <span className="flex items-center gap-3 text-muted">
+                  {!plan.pro && (
+                    <button onClick={() => openPaywall('pricing')} className="hover:text-ink">
+                      {plan.left === 0 ? 'Last free note' : `${plan.left} free ${plan.left === 1 ? 'note' : 'notes'} left`}
+                    </button>
+                  )}
+                  {channel === 'linkedin' && <span className={`tabular-nums ${overLimit ? 'font-semibold text-ember' : ''}`}>{body.length} / 300</span>}
+                </span>
+              </div>
+            </>
+          )}
+          {!gated && (
             <button
-              onClick={() => setEdited(false)}
-              className={`inline-flex items-center gap-1 text-muted hover:text-ink ${edited ? '' : 'invisible'}`}
+              onClick={() => (plan.pro ? rewriteWithAI() : openPaywall('ai'))}
+              disabled={plan.pro && (!aiOn || aiBusy)}
+              title={plan.pro && !aiOn ? 'Add OPENAI_API_KEY to .env to turn this on' : 'Rewrites using the job description and your profile'}
+              className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-ember/40 bg-ember-soft/40 px-4 py-2.5 text-sm font-medium text-ember transition hover:bg-ember-soft disabled:opacity-50"
             >
-              <RefreshCw className="h-3.5 w-3.5" /> Rewrite from scratch
+              {aiBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              {aiBusy ? 'Writing…' : plan.pro && !aiOn ? 'AI tailoring is off until an OpenAI key is added' : 'Tailor it with AI using the job description'}
+              {!plan.pro && <span className="ml-1 rounded-md border border-ember/30 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">Pro</span>}
             </button>
-            {channel === 'linkedin' && <span className={`tabular-nums ${overLimit ? 'font-semibold text-ember' : 'text-muted'}`}>{body.length} / 300</span>}
-          </div>
-          <button
-            onClick={rewriteWithAI}
-            disabled={!aiOn || aiBusy}
-            title={aiOn ? 'Rewrites using the job description and your profile' : 'Add OPENAI_API_KEY to .env to turn this on'}
-            className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-ember/40 bg-ember-soft/40 px-4 py-2.5 text-sm font-medium text-ember transition hover:bg-ember-soft disabled:opacity-50"
-          >
-            {aiBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            {aiBusy ? 'Writing…' : aiOn ? 'Tailor it with AI using the job description' : 'AI tailoring is off until an OpenAI key is added'}
-          </button>
+          )}
           {aiNote && <p className="mt-2 text-xs text-ember">{aiNote}</p>}
 
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className={`mt-4 flex flex-wrap gap-2 ${gated ? 'hidden' : ''}`}>
             <button onClick={copy} className={btn.ghost}>
               {copied ? <Check className="h-4 w-4 text-sage" /> : <Copy className="h-4 w-4" />} {copied ? 'Copied' : 'Copy'}
             </button>

@@ -75,6 +75,19 @@ input, textarea, select { color-scheme: dark; }
 .rise-2 { animation-delay: 0.12s; }
 .rise-3 { animation-delay: 0.18s; }
 
+@keyframes live {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(74 222 128 / 0.45); }
+  60% { box-shadow: 0 0 0 6px rgb(74 222 128 / 0); }
+}
+.live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--color-sage);
+  animation: live 2.2s ease-out infinite;
+}
+
 @keyframes slide-in {
   from { transform: translateX(24px); opacity: 0; }
   to { transform: none; opacity: 1; }

@@ -6,6 +6,7 @@ import JobPanel from '../components/JobPanel'
 import { Chip, Empty, ScoreRing, btn } from '../components/ui'
 import { LEVELS, ago, ai, api, type JobResult, type Level, type Profile, type SearchResponse } from '../lib/api'
 import { lastSearch, uploadResume } from '../lib/flow'
+import { openPaywall, usePlan } from '../lib/plan'
 
 const AGES = [
   { d: 1, label: '24 hours' },
@@ -19,12 +20,14 @@ function WebSearchCard({ role, level, onDone }: { role: string; level: Level; on
   const [enabled, setEnabled] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
+  const { pro } = usePlan()
 
   useEffect(() => {
     ai.health().then((h) => setEnabled(h.openai))
   }, [])
 
   async function go() {
+    if (!pro) return openPaywall('web')
     setBusy(true)
     setNote('')
     try {
@@ -50,11 +53,12 @@ function WebSearchCard({ role, level, onDone }: { role: string; level: Level; on
       <p className="mt-1 text-xs leading-relaxed text-muted">
         AI looks beyond the company boards we track for “{role}” postings from the last 7 days. We open every link before saving it.
       </p>
-      <button onClick={go} disabled={busy || !enabled} className={`${btn.primary} mt-4 w-full`}>
+      <button onClick={go} disabled={busy || (pro && !enabled)} className={`${btn.primary} mt-4 w-full`}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Globe className="h-4 w-4" />}
         {busy ? 'Searching, about a minute…' : 'Find more with AI'}
+        {!pro && <span className="ml-1 rounded-md border border-cream/30 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">Pro</span>}
       </button>
-      {enabled === false && <p className="mt-2 text-xs text-muted">Add OPENAI_API_KEY to .env to turn this on.</p>}
+      {pro && enabled === false && <p className="mt-2 text-xs text-muted">Add OPENAI_API_KEY to .env to turn this on.</p>}
       {note && <p className="mt-3 text-xs text-ink-soft">{note}</p>}
     </div>
   )

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import { Logo } from './ui'
+import Paywall from './Paywall'
+import { openPaywall, usePlan } from '../lib/plan'
 
 const REPO = 'https://github.com/hectorestrada911/database-class-project'
 
@@ -56,12 +58,14 @@ function ProjectMenu() {
 
 export default function Layout() {
   const { pathname } = useLocation()
+  const { pro } = usePlan()
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
 
   return (
     <div className="flex min-h-screen flex-col">
+      <Paywall />
       <nav className="sticky top-0 z-30 border-b border-line/80 bg-cream/80 backdrop-blur-lg">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-6">
           <Link to="/" aria-label="Leadline home">
@@ -80,9 +84,15 @@ export default function Layout() {
           </div>
           <div className="ml-auto flex items-center gap-2">
             <ProjectMenu />
-            <Link to="/find" className="inline-flex h-8 items-center rounded-lg bg-ink px-3 text-sm font-medium text-cream transition hover:bg-ink/85">
-              Start free
-            </Link>
+            {pro ? (
+              <button onClick={() => openPaywall('pricing')} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sage/30 bg-sage-soft px-3 text-sm font-medium text-sage">
+                Pro
+              </button>
+            ) : (
+              <Link to="/find" className="inline-flex h-8 items-center rounded-lg bg-ink px-3 text-sm font-medium text-cream transition hover:bg-ink/85">
+                Start free
+              </Link>
+            )}
           </div>
         </div>
       </nav>

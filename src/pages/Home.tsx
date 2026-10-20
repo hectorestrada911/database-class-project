@@ -3,14 +3,35 @@ import { Link } from 'react-router-dom'
 import StartSearch from '../components/StartSearch'
 import { api, ago, type Pulse } from '../lib/api'
 import { roleAndTeam } from '../lib/messages'
+import { FREE_NOTES, PRO_PRICE, openPaywall } from '../lib/plan'
 
 type Latest = Awaited<ReturnType<typeof api.latest>>
+
+/** Counts from 0 to n over ~700ms the first time n arrives. */
+function useCountUp(n: number | undefined) {
+  const [v, setV] = useState(0)
+  useEffect(() => {
+    if (n === undefined) return
+    const start = performance.now()
+    let raf = 0
+    const step = (t: number) => {
+      const p = Math.min(1, (t - start) / 700)
+      setV(Math.round(n * (1 - Math.pow(1 - p, 3))))
+      if (p < 1) raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [n])
+  return v
+}
 
 const EXAMPLE = `Hi Jordan, I saw Figma just posted the Software Engineer role. I'm an SDSU '26 grad who works in TypeScript and React. I built a scheduling app that 2,000 students use every week. Would you be open to a quick chat?`
 
 export default function Home() {
   const [pulse, setPulse] = useState<Pulse | null>(null)
   const [latest, setLatest] = useState<Latest>([])
+  const openJobs = useCountUp(pulse?.open_jobs)
+  const today = useCountUp(pulse?.last_24h)
 
   useEffect(() => {
     api.pulse().then(setPulse).catch(() => {})
@@ -30,9 +51,19 @@ export default function Home() {
           <StartSearch dark />
         </div>
         {pulse && (
-          <p className="rise rise-3 mt-5 text-sm text-muted tabular-nums">
-            {pulse.open_jobs.toLocaleString()} open US roles · {pulse.last_24h.toLocaleString()} posted today
-            {pulse.last_ingest ? ` · refreshed ${ago(pulse.last_ingest)}` : ''}
+          <p className="rise rise-3 mt-5 flex flex-wrap items-center gap-x-2 text-sm text-muted tabular-nums">
+            <span className="live-dot" aria-hidden />
+            <span>
+              <span className="text-ink">{today.toLocaleString()}</span> posted today
+            </span>
+            <span aria-hidden>·</span>
+            <span>{openJobs.toLocaleString()} open US roles</span>
+            {pulse.last_ingest && (
+              <>
+                <span aria-hidden>·</span>
+                <span>refreshed {ago(pulse.last_ingest)}</span>
+              </>
+            )}
           </p>
         )}
       </section>
@@ -75,18 +106,25 @@ export default function Home() {
         <p className="text-sm text-ink-soft">Pricing</p>
         <dl className="mt-4 divide-y divide-line">
           {[
-            ['Free', '$0', 'Five searches a day, jobs from the last 7 days, message drafts.'],
-            ['Pro', '$12 / month', 'Unlimited searches, resume match scores, email drafts, reply tracking, alerts.'],
+            ['Free', '$0', `Fresh jobs, who to reach at each company, and your first ${FREE_NOTES} notes.`],
+            ['Pro', `${PRO_PRICE} / month`, 'A note for every job, AI tailoring from the posting, whole-web search, email drafts, alerts.'],
             ['Campus', '$4 / student', 'Everything in Pro for a whole school, with a career center dashboard.'],
           ].map(([name, price, note]) => (
-            <div key={name} className="grid grid-cols-[6rem_8rem_1fr] items-baseline gap-4 py-4">
+            <div key={name} className="grid grid-cols-[6rem_8rem_1fr_auto] items-baseline gap-4 py-4">
               <dt className="text-[15px] text-ink">{name}</dt>
               <dd className="text-[15px] tabular-nums text-ink">{price}</dd>
               <dd className="text-sm text-ink-soft">{note}</dd>
+              <dd className="text-sm">
+                {name === 'Pro' && (
+                  <button onClick={() => openPaywall('pricing')} className="text-ink underline decoration-1 underline-offset-4 hover:text-ink-soft">
+                    Start Pro
+                  </button>
+                )}
+              </dd>
             </div>
           ))}
         </dl>
-        <p className="mt-4 text-sm text-muted">Everything is free while we're in beta.</p>
+        <p className="mt-4 text-sm text-muted">No card needed during beta.</p>
       </section>
     </div>
   )

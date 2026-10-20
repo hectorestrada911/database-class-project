@@ -1,0 +1,69 @@
+// Plan state lives in localStorage next to the workspace key. Free users get
+// the full search and the people map; the first FREE_NOTES notes are free, and
+// Pro unlocks every note, AI tailoring, email drafts and whole-web search.
+import { useEffect, useReducer } from 'react'
+
+export const FREE_NOTES = 3
+export const PRO_PRICE = '$12'
+
+const PLAN_KEY = 'leadline.plan'
+const NOTES_KEY = 'leadline.notes'
+
+export type PaywallReason = 'notes' | 'ai' | 'web' | 'email' | 'pricing'
+
+const listeners = new Set<() => void>()
+const emit = () => listeners.forEach((l) => l())
+
+export const isPro = () => localStorage.getItem(PLAN_KEY) === 'pro'
+
+export function startPro() {
+  localStorage.setItem(PLAN_KEY, 'pro')
+  emit()
+}
+
+export function endPro() {
+  localStorage.removeItem(PLAN_KEY)
+  emit()
+}
+
+function usedJobs(): number[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(NOTES_KEY) || '[]')
+    return Array.isArray(v) ? v : []
+  } catch {
+    return []
+  }
+}
+
+export const notesUsed = () => usedJobs().length
+
+/** A job's note is open if you're Pro, already opened it, or still have free notes. */
+export function noteUnlocked(jobId: number) {
+  const u = usedJobs()
+  return isPro() || u.includes(jobId) || u.length < FREE_NOTES
+}
+
+/** Counts a free note the first time a job's note is shown. */
+export function useFreeNote(jobId: number) {
+  const u = usedJobs()
+  if (isPro() || u.includes(jobId) || u.length >= FREE_NOTES) return
+  u.push(jobId)
+  localStorage.setItem(NOTES_KEY, JSON.stringify(u))
+  emit()
+}
+
+export function openPaywall(reason: PaywallReason) {
+  window.dispatchEvent(new CustomEvent<PaywallReason>('leadline:paywall', { detail: reason }))
+}
+
+export function usePlan() {
+  const [, tick] = useReducer((x: number) => x + 1, 0)
+  useEffect(() => {
+    listeners.add(tick)
+    return () => {
+      listeners.delete(tick)
+    }
+  }, [])
+  const used = notesUsed()
+  return { pro: isPro(), used, left: Math.max(0, FREE_NOTES - used) }
+}
