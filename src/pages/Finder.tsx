@@ -1,12 +1,45 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { skillLabel } from '../lib/skills'
 import { useSearchParams } from 'react-router-dom'
-import { Bookmark, BookmarkCheck, FileText, FileUp, Globe, Loader2, MapPin, Search, SlidersHorizontal, Sparkles, Wifi } from 'lucide-react'
+import { ArrowRight, Bookmark, BookmarkCheck, FileText, FileUp, Globe, Loader2, MapPin, Search, SlidersHorizontal, Sparkles, Wifi, X } from 'lucide-react'
 import JobPanel from '../components/JobPanel'
 import { Chip, Empty, ScoreRing, btn } from '../components/ui'
 import { LEVELS, ago, ai, api, type JobResult, type Level, type Profile, type SearchResponse } from '../lib/api'
 import { lastSearch, uploadResume } from '../lib/flow'
-import { openPaywall, usePlan } from '../lib/plan'
+import { FREE_NOTES, PRO_PRICE, hintSeen, markHintSeen, openPaywall, setSearchContext, usePlan } from '../lib/plan'
+
+/** Free-note tracker. Three dots while notes remain, a specific pitch once they're gone. */
+function NotesCard({ jobs, role }: { jobs: number; role: string }) {
+  const { pro, used, left } = usePlan()
+  if (pro) return null
+  const rest = Math.max(0, jobs - FREE_NOTES)
+  return (
+    <div className="rounded-xl border border-line bg-paper p-5">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-semibold">{left > 0 ? 'Free notes' : 'Free notes used'}</p>
+        <span className="flex gap-1.5" aria-label={`${used} of ${FREE_NOTES} free notes used`}>
+          {Array.from({ length: FREE_NOTES }, (_, i) => (
+            <span key={i} className={`h-2 w-2 rounded-full ${i < used ? 'bg-ink' : 'bg-line'}`} />
+          ))}
+        </span>
+      </div>
+      {left > 0 ? (
+        <p className="mt-2 text-xs leading-relaxed text-muted">
+          Open a job and we write the note. {left} of {FREE_NOTES} left, then Pro writes one for every job.
+        </p>
+      ) : (
+        <>
+          <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+            {rest > 0 ? `${rest} more ${role} jobs here have notes written.` : 'Every job you open has a note written.'} Pro opens all of them.
+          </p>
+          <button onClick={() => openPaywall('notes')} className={`${btn.primary} mt-4 w-full`}>
+            Start Pro, {PRO_PRICE}/month
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
 
 const AGES = [
   { d: 1, label: '24 hours' },
@@ -81,6 +114,19 @@ export default function Finder() {
   const [openJob, setOpenJob] = useState<JobResult | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const started = useRef(false)
+  const [hint, setHint] = useState(() => !hintSeen())
+
+  useEffect(() => {
+    if (data) setSearchContext({ role: data.search.role_query, jobs: data.results.length })
+  }, [data])
+
+  const open = (j: JobResult) => {
+    setOpenJob(j)
+    if (hint) {
+      markHintSeen()
+      setHint(false)
+    }
+  }
 
   const run = useCallback(
     async (o: { role: string; resumeId: number | null; level: Level; remoteOnly: boolean; maxAge: number }) => {
@@ -284,6 +330,23 @@ export default function Finder() {
                 <p className="text-sm text-muted">{data.search.used_resume ? 'Ranked by resume fit and freshness' : 'Ranked by title match and freshness'}</p>
               </div>
 
+              {hint && data.results.length > 0 && (
+                <div className="rise mt-5 flex items-center gap-3 rounded-xl border border-sage/30 bg-sage-soft px-4 py-3 text-sm text-ink">
+                  <span className="live-dot shrink-0" aria-hidden />
+                  <span className="flex-1">Open any job. We'll show you who should hear from you there, and the note we wrote them.</span>
+                  <button
+                    onClick={() => {
+                      markHintSeen()
+                      setHint(false)
+                    }}
+                    aria-label="Dismiss"
+                    className="rounded-full p-1 text-muted hover:text-ink"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+
               {data.results.length === 0 ? (
                 <div className="mt-6">
                   <Empty title="Nothing that fresh yet.">Try a broader title, a longer posting window, or "Any level". New jobs arrive every few hours.</Empty>
@@ -295,8 +358,8 @@ export default function Finder() {
                       <div
                         role="button"
                         tabIndex={0}
-                        onClick={() => setOpenJob(j)}
-                        onKeyDown={(e) => e.key === 'Enter' && setOpenJob(j)}
+                        onClick={() => open(j)}
+                        onKeyDown={(e) => e.key === 'Enter' && open(j)}
                         className={`group flex cursor-pointer gap-4 rounded-xl border bg-paper p-5 transition hover:-translate-y-0.5 hover:border-ink/25 hover:shadow-lift ${openJob?.job_id === j.job_id ? 'border-ink/40 shadow-lift' : 'border-line shadow-card'}`}
                       >
                         <ScoreRing score={j.score} />
@@ -338,17 +401,22 @@ export default function Finder() {
                             </div>
                           )}
                         </div>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            toggleSave(j)
-                          }}
-                          className="self-start rounded-full p-2 text-muted transition hover:bg-sand hover:text-ink"
-                          aria-label={j.saved ? 'Remove from pipeline' : 'Save to pipeline'}
-                          title={j.saved ? 'Saved to pipeline' : 'Save to pipeline'}
-                        >
-                          {j.saved ? <BookmarkCheck className="h-5 w-5 text-ember" /> : <Bookmark className="h-5 w-5" />}
-                        </button>
+                        <div className="flex shrink-0 flex-col items-end justify-between">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              toggleSave(j)
+                            }}
+                            className="rounded-full p-2 text-muted transition hover:bg-sand hover:text-ink"
+                            aria-label={j.saved ? 'Remove from pipeline' : 'Save to pipeline'}
+                            title={j.saved ? 'Saved to pipeline' : 'Save to pipeline'}
+                          >
+                            {j.saved ? <BookmarkCheck className="h-5 w-5 text-ember" /> : <Bookmark className="h-5 w-5" />}
+                          </button>
+                          <span className="hidden items-center gap-1 whitespace-nowrap text-sm text-muted transition group-hover:text-ink sm:inline-flex">
+                            Who to reach <ArrowRight className="h-3.5 w-3.5" />
+                          </span>
+                        </div>
                       </div>
                     </li>
                   ))}
@@ -357,6 +425,7 @@ export default function Finder() {
             </div>
 
             <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+              <NotesCard jobs={data.results.length} role={data.search.role_query} />
               <WebSearchCard role={data.search.role_query} level={data.search.level_filter} onDone={() => search()} />
               {data.demand.length > 0 && (
                 <div className="rounded-xl border border-line bg-paper p-5">

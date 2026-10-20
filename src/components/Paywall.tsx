@@ -1,12 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Check, X } from 'lucide-react'
 import { btn } from './ui'
-import { FREE_NOTES, PRO_PRICE, endPro, startPro, usePlan, type PaywallReason } from '../lib/plan'
+import { FREE_NOTES, PRO_PRICE, endPro, searchContext, startPro, usePlan, type PaywallReason } from '../lib/plan'
+
+function notesBody() {
+  const { role, jobs } = searchContext()
+  const rest = jobs - FREE_NOTES
+  if (rest > 0) return `The other ${rest} ${role || ''} jobs in this search have notes written too. Pro opens every one of them, here and in every search after.`
+  return 'You found the job and the person. Pro writes the note for every job you open from here on.'
+}
 
 const COPY: Record<PaywallReason, { title: string; body: string }> = {
   notes: {
     title: `That was your ${FREE_NOTES === 3 ? 'third' : 'last'} free note.`,
-    body: 'You found the job and the person. Pro writes the note for every job you open from here on.',
+    body: '',
   },
   ai: {
     title: 'Tailoring from the posting is Pro.',
@@ -27,11 +34,10 @@ const COPY: Record<PaywallReason, { title: string; body: string }> = {
 }
 
 const INCLUDED = [
-  'A note for every job, not just the first three',
+  'A note for every job you open',
   'AI tailoring from the job description',
-  'Search the whole web for roles we do not track yet',
-  'Email drafts with subject lines',
-  'Alerts the moment a matching job is posted',
+  'Whole-web search for roles we do not track yet',
+  'Email drafts, with subject lines',
 ]
 
 export default function Paywall() {
@@ -50,7 +56,7 @@ export default function Paywall() {
   }, [])
 
   if (!reason) return null
-  const c = COPY[reason]
+  const c = reason === 'notes' ? { ...COPY.notes, body: notesBody() } : COPY[reason]
   const close = () => setReason(null)
 
   return (

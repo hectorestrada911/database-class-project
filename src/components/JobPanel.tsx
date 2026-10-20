@@ -37,7 +37,7 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
   const [newContact, setNewContact] = useState({ name: '', linkedin: '', email: '' })
   const [showDesc, setShowDesc] = useState(false)
   const [me, setMe] = useState({ name: profile?.display_name || '', school: profile?.school || '', proof: profile?.proof_point || '', gradYear: profile?.grad_year ?? null })
-  const [showMe, setShowMe] = useState(!profile?.display_name || !profile?.school)
+  const [showMe, setShowMe] = useState(false)
   const [aiOn, setAiOn] = useState(false)
   const [aiBusy, setAiBusy] = useState(false)
   const [aiNote, setAiNote] = useState('')
@@ -221,10 +221,10 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
           </div>
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-2">
-          <a href={job.url} target="_blank" rel="noreferrer" className={btn.primary}>
-            Apply on {job.company} <ExternalLink className="h-4 w-4" />
+          <a href={job.url} target="_blank" rel="noreferrer" className={btn.ghost}>
+            View posting <ExternalLink className="h-4 w-4" />
           </a>
-          <select value={d.stage ?? ''} onChange={(e) => setStage(e.target.value as Stage | '')} className="rounded-full border border-line bg-paper px-4 py-2.5 text-sm font-medium outline-none">
+          <select value={d.stage ?? ''} onChange={(e) => setStage(e.target.value as Stage | '')} className="h-9 rounded-lg border border-line bg-paper px-3 text-sm font-medium outline-none">
             <option value="">Not in pipeline</option>
             {STAGES.map((s) => (
               <option key={s.id} value={s.id}>
@@ -247,7 +247,8 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
       <div className="space-y-8 px-7 py-7">
         {/* people */}
         <section>
-          <div className="flex items-baseline justify-between">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted">Step 1 of 2</p>
+          <div className="mt-1 flex items-baseline justify-between">
             <h3 className="font-serif text-2xl">Who to reach</h3>
             <span className="text-xs text-muted">Pick one, then find them</span>
           </div>
@@ -343,8 +344,9 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
 
         {/* composer */}
         <section>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="font-serif text-2xl">Your message</h3>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted">Step 2 of 2</p>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+            <h3 className="font-serif text-2xl">Your note to {contact?.full_name || (role ? `the ${role.label.toLowerCase()}` : 'them')}</h3>
             <div className="flex items-center gap-2">
               <div className="flex rounded-full bg-sand p-1 text-sm">
                 {(['linkedin', 'email'] as const).map((c) => (
@@ -383,8 +385,16 @@ export default function JobPanel({ jobId, score, matched, profile, onClose, onSa
           <div className="mt-3 rounded-2xl border border-line bg-paper">
             <button onClick={() => setShowMe(!showMe)} className="flex w-full items-center justify-between px-4 py-3 text-sm">
               <span className="text-ink-soft">
-                From <span className="font-medium text-ink">{me.name || 'you'}</span>
-                {me.school ? `, ${me.school}` : ''} · to <span className="font-medium text-ink">{contact?.full_name || role?.label || 'someone'}</span>
+                {me.name ? (
+                  <>
+                    From <span className="font-medium text-ink">{me.name}</span>
+                    {me.school ? `, ${me.school}` : ''}
+                  </>
+                ) : (
+                  <>
+                    <span className="font-medium text-ink">Make it yours.</span> Add your name, school and one line of proof.
+                  </>
+                )}
               </span>
               <ChevronDown className={`h-4 w-4 text-muted transition ${showMe ? 'rotate-180' : ''}`} />
             </button>

@@ -52,6 +52,17 @@ export function useFreeNote(jobId: number) {
   emit()
 }
 
+// What the user is looking at, so the paywall can talk about their search.
+let ctx: { role: string; jobs: number } = { role: '', jobs: 0 }
+export const setSearchContext = (c: { role: string; jobs: number }) => {
+  ctx = c
+}
+export const searchContext = () => ctx
+
+const HINT_KEY = 'leadline.hint.open'
+export const hintSeen = () => localStorage.getItem(HINT_KEY) === '1'
+export const markHintSeen = () => localStorage.setItem(HINT_KEY, '1')
+
 export function openPaywall(reason: PaywallReason) {
   window.dispatchEvent(new CustomEvent<PaywallReason>('leadline:paywall', { detail: reason }))
 }
