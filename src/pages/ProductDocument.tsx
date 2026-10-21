@@ -50,7 +50,7 @@ function H2({ n, children }: { n: number; children: React.ReactNode }) {
 
 export default function ProductDocument() {
   return (
-    <div className="light bg-paper text-ink">
+    <div className="bg-white text-ink">
       <style>{`
         @page { size: Letter; margin: 0.6in 0.6in 0.7in; }
         @media print { .no-print { display: none } .page-break { break-before: page } pre { white-space: pre-wrap } }

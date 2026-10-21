@@ -117,12 +117,12 @@ export default function ProfilePage() {
             <input ref={fileRef} type="file" accept=".pdf,.txt,.md" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
           </div>
 
-          <div className="rounded-xl border border-line bg-paper p-7">
+          <div className="rounded-xl bg-ink p-7 text-cream">
             <p className="flex items-center gap-2 font-semibold">
               <KeyRound className="h-4 w-4 text-ember" /> Your private workspace
             </p>
-            <p className="mt-2 text-sm text-ink-soft">No account, no password. This key lives in your browser and is the only way to read your data.</p>
-            <code className="mt-4 block break-all rounded-xl bg-sand px-3 py-2 text-xs">{ws}</code>
+            <p className="mt-2 text-sm text-cream/70">No account, no password. This key lives in your browser and is the only way to read your data.</p>
+            <code className="mt-4 block break-all rounded-xl bg-white/10 px-3 py-2 text-xs">{ws}</code>
           </div>
         </div>
       </div>

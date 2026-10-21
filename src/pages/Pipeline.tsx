@@ -91,7 +91,7 @@ export default function PipelinePage() {
                           </span>
                         )}
                       </div>
-                      <select value={j.stage} onChange={(e) => move(j.job_id, e.target.value as Stage)} className="mt-2 w-full rounded-lg border border-line bg-paper px-2 py-1 text-xs outline-none">
+                      <select value={j.stage} onChange={(e) => move(j.job_id, e.target.value as Stage)} className="mt-2 w-full rounded-lg border border-line bg-white px-2 py-1 text-xs outline-none">
                         {STAGES.map((x) => (
                           <option key={x.id} value={x.id}>
                             {x.label}

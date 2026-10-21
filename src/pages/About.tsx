@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react'
 import { Eyebrow, PageHeader, btn } from '../components/ui'
 import { TEAM } from '../content/team'
 
+const img = (f: string) => `${import.meta.env.BASE_URL}img/${f}`
 
 export default function About() {
   return (
@@ -10,6 +11,10 @@ export default function About() {
       <PageHeader eyebrow="About Leadline" title={<>We help early career people <em className="text-ember">get a reply.</em></>}>
         Leadline is a hypothetical startup built for SDSU CS 514. It turns a role or a resume into freshly posted jobs, the right people to contact, and a message written for each of them.
       </PageHeader>
+
+      <div className="relative overflow-hidden rounded-2xl">
+        <img src={img('coffee-chat.jpg')} alt="Two people talking over coffee" className="aspect-[21/9] w-full object-cover" />
+      </div>
 
       <section className="mt-20 grid gap-12 md:grid-cols-3">
         <div>
