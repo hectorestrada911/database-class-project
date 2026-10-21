@@ -117,7 +117,7 @@ export const api = {
       p_level: o.level,
       p_remote_only: o.remoteOnly,
       p_max_age_days: o.maxAgeDays,
-      p_limit: 40,
+      p_limit: 100,
     }),
   getSearch: (id: number) => withWs<SearchResponse>('get_search', { p_search_id: id }),
   searches: () => withWs<{ search_id: number; role_query: string; level_filter: Level; created_at: string; results: number }[]>('list_searches'),

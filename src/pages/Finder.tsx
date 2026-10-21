@@ -1,12 +1,77 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { skillLabel } from '../lib/skills'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowRight, Bookmark, BookmarkCheck, FileText, FileUp, Globe, Loader2, MapPin, Search, SlidersHorizontal, Sparkles, Wifi, X } from 'lucide-react'
+import { ArrowRight, Bookmark, BookmarkCheck, FileText, FileUp, Globe, Loader2, Lock, MapPin, Search, SlidersHorizontal, Sparkles, Wifi, X } from 'lucide-react'
 import JobPanel from '../components/JobPanel'
+import { LevelQuestion, Narrowing } from '../components/Narrowing'
 import { Chip, Empty, ScoreRing, btn } from '../components/ui'
 import { LEVELS, ago, ai, api, type JobResult, type Level, type Profile, type SearchResponse } from '../lib/api'
 import { lastSearch, uploadResume } from '../lib/flow'
-import { FREE_NOTES, PRO_PRICE, hintSeen, markHintSeen, openPaywall, setSearchContext, usePlan } from '../lib/plan'
+import {
+  FREE_NOTES,
+  FRESH_HOURS,
+  PRO_PRICE,
+  hintSeen,
+  levelPref,
+  markHintSeen,
+  openPaywall,
+  setLevelPref,
+  setSearchContext,
+  usePlan,
+  type LevelPref,
+} from '../lib/plan'
+
+type SearchOpts = { role: string; resumeId: number | null; level: Level; remoteOnly: boolean; maxAge: number }
+
+/** Today's roles on the Free plan: who's hiring and when, with the title held back. */
+function FreshLock({ jobs, role }: { jobs: JobResult[]; role: string }) {
+  const shown = jobs.slice(0, 3)
+  const more = jobs.length - shown.length
+  return (
+    <section className="rise mt-6 overflow-hidden rounded-2xl border border-gold/40 bg-paper">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gold/25 bg-gold/[0.07] px-5 py-4">
+        <div>
+          <p className="flex items-center gap-2 text-sm font-semibold text-gold">
+            <span className="h-1.5 w-1.5 rounded-full bg-gold" /> Posted in the last {FRESH_HOURS} hours · Pro
+          </p>
+          <p className="mt-1 text-sm text-ink-soft">
+            {jobs.length} {role} {jobs.length === 1 ? 'role' : 'roles'} went up today. The first people to reach out get read. On Free they open tomorrow, once everyone else has seen them.
+          </p>
+        </div>
+        <button onClick={() => openPaywall('fresh')} className={`${btn.primary} shrink-0`}>
+          Unlock today's {jobs.length}
+        </button>
+      </div>
+      <ul className="divide-y divide-line">
+        {shown.map((j) => (
+          <li key={j.job_id}>
+            <button onClick={() => openPaywall('fresh')} className="group flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-sand/60">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line text-muted group-hover:text-gold">
+                <Lock className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-semibold text-gold">Posted {ago(j.posted_at)}</span>
+                <span className="mt-0.5 block select-none truncate text-lg font-semibold blur-[6px]" aria-hidden>
+                  {j.title}
+                </span>
+                <span className="block truncate text-sm text-ink-soft">
+                  <span className="font-medium">{j.company}</span>
+                  <span className="text-muted"> · {j.is_remote ? 'Remote' : j.location || 'United States'}</span>
+                </span>
+              </span>
+              <span className="hidden text-sm text-muted group-hover:text-ink sm:block">{Math.round(j.score)}% match</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {more > 0 && (
+        <button onClick={() => openPaywall('fresh')} className="w-full border-t border-line px-5 py-3 text-left text-sm text-muted transition hover:text-ink">
+          + {more} more from today, each with the person to reach and a note written
+        </button>
+      )}
+    </section>
+  )
+}
 
 /** Free-note tracker. Three dots while notes remain, a specific pitch once they're gone. */
 function NotesCard({ jobs, role }: { jobs: number; role: string }) {
@@ -115,9 +180,22 @@ export default function Finder() {
   const fileRef = useRef<HTMLInputElement>(null)
   const started = useRef(false)
   const [hint, setHint] = useState(() => !hintSeen())
+  const { pro } = usePlan()
+  const [openCount, setOpenCount] = useState(0)
+  const [asking, setAsking] = useState<SearchOpts | null>(null)
+  const [narrow, setNarrow] = useState<{ role: string; level: Level; remote: boolean; final: number | null } | null>(null)
+  const pending = useRef<SearchResponse | null>(null)
 
   useEffect(() => {
-    if (data) setSearchContext({ role: data.search.role_query, jobs: data.results.length })
+    api.pulse().then((p) => setOpenCount(p.open_jobs)).catch(() => {})
+  }, [])
+
+  const fresh = data ? data.results.filter((r) => r.hours_ago < FRESH_HOURS) : []
+  const locked = pro ? [] : fresh
+  const visible = data ? (pro ? data.results : data.results.filter((r) => r.hours_ago >= FRESH_HOURS)) : []
+
+  useEffect(() => {
+    if (data) setSearchContext({ role: data.search.role_query, jobs: data.results.length, fresh: data.results.filter((r) => r.hours_ago < FRESH_HOURS).length })
   }, [data])
 
   const open = (j: JobResult) => {
@@ -129,16 +207,25 @@ export default function Finder() {
   }
 
   const run = useCallback(
-    async (o: { role: string; resumeId: number | null; level: Level; remoteOnly: boolean; maxAge: number }) => {
+    async (o: SearchOpts, animate = false) => {
       if (o.role.trim().length < 2) return
       setLoading(true)
       setError('')
+      if (animate) {
+        pending.current = null
+        setOpenJob(null)
+        setNarrow({ role: o.role.trim(), level: o.level, remote: o.remoteOnly, final: null })
+      }
       try {
         const res = await api.search({ role: o.role, resumeId: o.resumeId, level: o.level, remoteOnly: o.remoteOnly, maxAgeDays: o.maxAge })
-        setData(res)
         lastSearch.set(res.search.search_id)
         setParams({ role: o.role }, { replace: true })
+        if (animate) {
+          pending.current = res
+          setNarrow((n) => (n ? { ...n, final: res.results.length } : n))
+        } else setData(res)
       } catch (e) {
+        setNarrow(null)
         setError((e as Error).message)
       } finally {
         setLoading(false)
@@ -146,6 +233,31 @@ export default function Finder() {
     },
     [setParams],
   )
+
+  const finishNarrowing = useCallback(() => {
+    if (pending.current) setData(pending.current)
+    pending.current = null
+    setNarrow(null)
+  }, [])
+
+  /** A new role search: ask the one question if we haven't, then narrow. */
+  const begin = useCallback(
+    (o: SearchOpts) => {
+      if (o.role.trim().length < 2) return
+      if (!levelPref()) return setAsking(o)
+      run(o, true)
+    },
+    [run],
+  )
+
+  function answer(p: LevelPref) {
+    setLevelPref(p)
+    setLevel(p.level)
+    setRemoteOnly(p.remote)
+    const o = asking
+    setAsking(null)
+    if (o) run({ ...o, level: p.level, remoteOnly: p.remote }, true)
+  }
 
   useEffect(() => {
     if (started.current) return
@@ -156,9 +268,12 @@ export default function Finder() {
         setProfile(p)
         const initial = params.get('role')
         if (initial) {
-          const lv: Level = p.grad_year && p.grad_year >= new Date().getFullYear() ? 'new_grad' : 'any'
+          const pref = levelPref()
+          const lv: Level = pref ? pref.level : p.grad_year && p.grad_year >= new Date().getFullYear() ? 'new_grad' : 'any'
+          const remote = pref?.remote ?? false
           setLevel(lv)
-          run({ role: initial, resumeId: p.resume?.resume_id ?? null, level: lv, remoteOnly: false, maxAge: 14 })
+          setRemoteOnly(remote)
+          begin({ role: initial, resumeId: p.resume?.resume_id ?? null, level: lv, remoteOnly: remote, maxAge: 14 })
         } else {
           const prev = lastSearch.get()
           if (prev)
@@ -175,7 +290,7 @@ export default function Finder() {
         }
       })
       .catch((e) => setError((e as Error).message))
-  }, [params, run])
+  }, [params, begin])
 
   async function onFile(file: File | undefined) {
     if (!file) return
@@ -188,7 +303,7 @@ export default function Finder() {
       setUseResume(true)
       const r = role.trim() || up.role || 'software engineer'
       setRole(r)
-      await run({ role: r, resumeId: up.resumeId, level, remoteOnly, maxAge })
+      begin({ role: r, resumeId: up.resumeId, level, remoteOnly, maxAge })
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -196,9 +311,15 @@ export default function Finder() {
     }
   }
 
-  const search = (patch: Partial<{ level: Level; remoteOnly: boolean; maxAge: number; useResume: boolean }> = {}) => {
+  const search = (patch: Partial<{ level: Level; remoteOnly: boolean; maxAge: number; useResume: boolean }> = {}, newRole = false) => {
     const next = { level, remoteOnly, maxAge, useResume, ...patch }
-    run({ role, resumeId: next.useResume ? (profile?.resume?.resume_id ?? null) : null, level: next.level, remoteOnly: next.remoteOnly, maxAge: next.maxAge })
+    if (patch.level !== undefined || patch.remoteOnly !== undefined) {
+      const lv = next.level === 'junior' || next.level === 'staff' ? 'any' : next.level
+      setLevelPref({ level: lv, remote: next.remoteOnly })
+    }
+    const o = { role, resumeId: next.useResume ? (profile?.resume?.resume_id ?? null) : null, level: next.level, remoteOnly: next.remoteOnly, maxAge: next.maxAge }
+    if (newRole) begin(o)
+    else run(o)
   }
 
   const markSaved = (jobId: number, saved: boolean) =>
@@ -221,7 +342,7 @@ export default function Finder() {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            search()
+            search({}, true)
           }}
           className="flex flex-col gap-3 lg:flex-row"
         >
@@ -312,7 +433,11 @@ export default function Finder() {
 
       {/* results */}
       <div className="mt-10">
-        {loading && !data ? (
+        {asking ? (
+          <LevelQuestion role={asking.role.trim()} open={openCount} onPick={answer} />
+        ) : narrow ? (
+          <Narrowing open={openCount} role={narrow.role} level={narrow.level} remote={narrow.remote} final={narrow.final} onDone={finishNarrowing} />
+        ) : loading && !data ? (
           <div className="space-y-3">
             {Array.from({ length: 6 }, (_, i) => (
               <div key={i} className="skeleton h-28 rounded-xl" />
@@ -325,10 +450,15 @@ export default function Finder() {
             <div>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h1 className="font-serif text-4xl">
-                  {data.results.length} fresh {data.results.length === 1 ? 'role' : 'roles'} <span className="text-muted">for</span> <em>{data.search.role_query}</em>
+                  {data.results.length} {data.results.length === 1 ? 'role' : 'roles'} <span className="text-muted">picked for</span> <em>{data.search.role_query}</em>
                 </h1>
                 <p className="text-sm text-muted">{data.search.used_resume ? 'Ranked by resume fit and freshness' : 'Ranked by title match and freshness'}</p>
               </div>
+
+              {locked.length > 0 && <FreshLock jobs={locked} role={data.search.role_query} />}
+              {locked.length > 0 && visible.length > 0 && (
+                <p className="mt-8 text-sm font-medium text-muted">Older than a day · {visible.length} open on Free</p>
+              )}
 
               {hint && data.results.length > 0 && (
                 <div className="rise mt-5 flex items-center gap-3 rounded-xl border border-sage/30 bg-sage-soft px-4 py-3 text-sm text-ink">
@@ -351,9 +481,9 @@ export default function Finder() {
                 <div className="mt-6">
                   <Empty title="Nothing that fresh yet.">Try a broader title, a longer posting window, or "Any level". New jobs arrive every few hours.</Empty>
                 </div>
-              ) : (
-                <ul className="mt-6 space-y-3">
-                  {data.results.map((j, i) => (
+              ) : visible.length === 0 ? null : (
+                <ul className={`${locked.length > 0 ? 'mt-3' : 'mt-6'} space-y-3`}>
+                  {visible.map((j, i) => (
                     <li key={j.job_id} className="rise" style={{ animationDelay: `${Math.min(i, 10) * 0.03}s` }}>
                       <div
                         role="button"
@@ -365,6 +495,9 @@ export default function Finder() {
                         <ScoreRing score={j.score} />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                            {j.hours_ago < FRESH_HOURS && (
+                              <span className="rounded-md bg-gold/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gold">Today</span>
+                            )}
                             <span className={`inline-flex items-center gap-1 font-semibold ${j.hours_ago <= 48 ? 'text-sage' : 'text-muted'}`}>
                               {j.hours_ago <= 48 && <span className="h-1.5 w-1.5 rounded-full bg-sage" />}
                               Posted {ago(j.posted_at)}
@@ -425,7 +558,7 @@ export default function Finder() {
             </div>
 
             <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
-              <NotesCard jobs={data.results.length} role={data.search.role_query} />
+              <NotesCard jobs={visible.length} role={data.search.role_query} />
               <WebSearchCard role={data.search.role_query} level={data.search.level_filter} onDone={() => search()} />
               {data.demand.length > 0 && (
                 <div className="rounded-xl border border-line bg-paper p-5">

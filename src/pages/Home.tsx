@@ -211,8 +211,8 @@ export default function Home() {
         <p className="text-sm text-ink-soft">Pricing</p>
         <dl className="mt-4 divide-y divide-line">
           {[
-            ['Free', '$0', `Fresh jobs, who to reach at each company, and your first ${FREE_NOTES} notes.`],
-            ['Pro', `${PRO_PRICE} / month`, 'A note for every job, AI tailoring from the posting, whole-web search, email drafts, alerts.'],
+            ['Free', '$0', `Roles a day old and up, who to reach at each company, and your first ${FREE_NOTES} notes.`],
+            ['Pro', `${PRO_PRICE} / month`, 'Roles the day they post, a note for every job, AI tailoring, whole-web search, email drafts, alerts.'],
             ['Campus', '$4 / student', 'Everything in Pro for a whole school, with a career center dashboard.'],
           ].map(([name, price, note]) => (
             <div key={name} className="grid grid-cols-[6rem_8rem_1fr_auto] items-baseline gap-4 py-4">

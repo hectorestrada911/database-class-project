@@ -10,6 +10,11 @@ function notesBody() {
   return 'You found the job and the person. Pro writes the note for every job you open from here on.'
 }
 
+function freshTitle() {
+  const { role, fresh } = searchContext()
+  return fresh > 0 ? `${fresh} ${role || ''} ${fresh === 1 ? 'role' : 'roles'} posted in the last 24 hours.` : 'Roles the day they post are Pro.'
+}
+
 const COPY: Record<PaywallReason, { title: string; body: string }> = {
   notes: {
     title: `That was your ${FREE_NOTES === 3 ? 'third' : 'last'} free note.`,
@@ -27,6 +32,10 @@ const COPY: Record<PaywallReason, { title: string; body: string }> = {
     title: 'Email drafts are Pro.',
     body: 'A subject line and a longer note, for when a LinkedIn connection request is too short.',
   },
+  fresh: {
+    title: '',
+    body: "This is when a note still gets read, before the pile forms. On Free they open tomorrow, once everyone else has seen them too.",
+  },
   pricing: {
     title: 'Leadline Pro',
     body: 'Everything you need to reach a real person for every job you want.',
@@ -34,6 +43,7 @@ const COPY: Record<PaywallReason, { title: string; body: string }> = {
 }
 
 const INCLUDED = [
+  "Roles the day they're posted, not a day later",
   'A note for every job you open',
   'AI tailoring from the job description',
   'Whole-web search for roles we do not track yet',
@@ -56,7 +66,7 @@ export default function Paywall() {
   }, [])
 
   if (!reason) return null
-  const c = reason === 'notes' ? { ...COPY.notes, body: notesBody() } : COPY[reason]
+  const c = reason === 'notes' ? { ...COPY.notes, body: notesBody() } : reason === 'fresh' ? { ...COPY.fresh, title: freshTitle() } : COPY[reason]
   const close = () => setReason(null)
 
   return (
@@ -70,8 +80,8 @@ export default function Paywall() {
         {pro ? (
           <>
             <p className="text-sm text-sage">You're on Pro</p>
-            <h2 className="mt-2 font-serif text-3xl leading-tight">Every note is unlocked.</h2>
-            <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">AI tailoring, whole-web search and email drafts are on for this workspace.</p>
+            <h2 className="mt-2 font-serif text-3xl leading-tight">Everything is unlocked.</h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">Today's roles, a note for every job, AI tailoring, whole-web search and email drafts are on for this workspace.</p>
             <div className="mt-7 flex items-center justify-between">
               <button onClick={close} className={btn.primary}>
                 Back to it

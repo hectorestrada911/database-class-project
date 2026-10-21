@@ -9,7 +9,10 @@ export const PRO_PRICE = '$12'
 const PLAN_KEY = 'leadline.plan'
 const NOTES_KEY = 'leadline.notes'
 
-export type PaywallReason = 'notes' | 'ai' | 'web' | 'email' | 'pricing'
+export type PaywallReason = 'notes' | 'ai' | 'web' | 'email' | 'fresh' | 'pricing'
+
+/** Roles posted within this many hours are Pro. On Free they open after. */
+export const FRESH_HOURS = 24
 
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
@@ -53,8 +56,8 @@ export function useFreeNote(jobId: number) {
 }
 
 // What the user is looking at, so the paywall can talk about their search.
-let ctx: { role: string; jobs: number } = { role: '', jobs: 0 }
-export const setSearchContext = (c: { role: string; jobs: number }) => {
+let ctx: { role: string; jobs: number; fresh: number } = { role: '', jobs: 0, fresh: 0 }
+export const setSearchContext = (c: { role: string; jobs: number; fresh: number }) => {
   ctx = c
 }
 export const searchContext = () => ctx
@@ -62,6 +65,18 @@ export const searchContext = () => ctx
 const HINT_KEY = 'leadline.hint.open'
 export const hintSeen = () => localStorage.getItem(HINT_KEY) === '1'
 export const markHintSeen = () => localStorage.setItem(HINT_KEY, '1')
+
+const PREF_KEY = 'leadline.pref'
+export type LevelPref = { level: 'any' | 'intern' | 'new_grad' | 'mid' | 'senior'; remote: boolean }
+export function levelPref(): LevelPref | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(PREF_KEY) || 'null')
+    return v && typeof v.level === 'string' ? v : null
+  } catch {
+    return null
+  }
+}
+export const setLevelPref = (p: LevelPref) => localStorage.setItem(PREF_KEY, JSON.stringify(p))
 
 export function openPaywall(reason: PaywallReason) {
   window.dispatchEvent(new CustomEvent<PaywallReason>('leadline:paywall', { detail: reason }))
