@@ -83,31 +83,46 @@ function LiveExample({ jobs }: { jobs: Latest }) {
   }).body
   const target = roleAndTeam(job.title).role
 
+  const who = role?.label ?? 'Technical Recruiter'
+  const why = role?.why ?? 'Owns the pipeline for this role and can move you to a hiring manager in a day.'
+
   return (
     <div className={`transition-opacity duration-300 ${fade ? 'opacity-100' : 'opacity-0'}`}>
-      <div className="grid gap-x-6 gap-y-5 sm:grid-cols-[7rem_1fr]">
-        <p className="text-sm text-muted">The job</p>
-        <div>
+      <p className="flex items-center gap-2 text-sm text-ink-soft">
+        <span className="live-dot" aria-hidden /> One from the database, right now
+      </p>
+
+      {/* The thread: three real artifacts, drawn in one after another. Remounts per job so it replays. */}
+      <ol key={job.job_id} className="relative mt-6">
+        <span aria-hidden className="thread absolute bottom-6 left-[5px] top-3 w-px bg-line" />
+
+        <li className="rise relative pb-8 pl-8">
+          <span className="absolute left-0 top-1.5 h-[11px] w-[11px] rounded-full border-2 border-cream bg-sage" />
           <p className="text-sm text-sage">Posted {ago(job.posted_at)}</p>
           <p className="mt-0.5 text-[17px] text-ink">
             {job.title} <span className="text-ink-soft">at {job.company}</span>
           </p>
           <p className="text-sm text-muted">{job.is_remote ? 'Remote, US' : job.location}</p>
-        </div>
+        </li>
 
-        <p className="text-sm text-muted">The person</p>
-        <div>
-          <p className="text-[17px] text-ink">{role?.label ?? 'Technical Recruiter'} at {job.company}</p>
-          <p className="text-sm text-muted">{role?.why ?? 'Owns the pipeline for this role and can move you to a hiring manager in a day.'}</p>
-        </div>
+        <li className="rise rise-2 relative pb-8 pl-8">
+          <span className="absolute left-0 top-1.5 h-[11px] w-[11px] rounded-full border-2 border-cream bg-ink" />
+          <p className="text-sm text-muted">We found who to message</p>
+          <p className="mt-0.5 text-[17px] text-ink">
+            {who} <span className="text-ink-soft">at {job.company}</span>
+          </p>
+          <p className="text-sm text-muted">{why}</p>
+        </li>
 
-        <p className="text-sm text-muted">The note</p>
-        <div>
-          <p className="text-[17px] leading-relaxed text-ink">{note}</p>
-          <p className="mt-2 text-sm text-muted">{note.length} characters, fits a LinkedIn connection request. Add your resume and it's written from you.</p>
-        </div>
-      </div>
-      <Link to={`/find?role=${encodeURIComponent(target)}`} className="mt-7 inline-flex h-10 items-center gap-2 rounded-lg bg-ink px-4 text-sm font-medium text-cream transition hover:bg-ink/85">
+        <li className="rise rise-3 relative pl-8">
+          <span className="absolute left-0 top-1.5 h-[11px] w-[11px] rounded-full border-2 border-cream bg-ink" />
+          <p className="text-sm text-muted">And wrote your note</p>
+          <blockquote className="mt-2 rounded-xl border border-line bg-paper px-4 py-3 text-[15px] leading-relaxed text-ink">{note}</blockquote>
+          <p className="mt-2 text-sm text-muted">Fits a LinkedIn request. With your name and resume it reads as you.</p>
+        </li>
+      </ol>
+
+      <Link to={`/find?role=${encodeURIComponent(target)}`} className="mt-8 inline-flex h-10 items-center gap-2 rounded-lg bg-ink px-4 text-sm font-medium text-cream transition hover:bg-ink/85">
         Do this for {target} <ArrowRight className="h-4 w-4" />
       </Link>
     </div>
@@ -132,10 +147,10 @@ export default function Home() {
     <div className="mx-auto max-w-2xl px-6">
       <section className="pb-14 pt-28 sm:pt-36">
         <h1 className="rise font-serif text-[2.75rem] leading-[1.02] sm:text-6xl">
-          Skip the applicant pile.
+          Every new job comes with the person to message.
         </h1>
         <p className="rise rise-1 mt-5 max-w-lg text-[17px] leading-relaxed text-ink-soft">
-          Type a role. Get jobs posted in the last day, the person at the company who should hear from you, and a note written for them.
+          Type a role. We find who's hiring it and write your note to them. You send it before the applicant pile forms.
         </p>
         <div className="rise rise-2 mt-8">
           <StartSearch dark />
@@ -144,14 +159,12 @@ export default function Home() {
           <p className="rise rise-3 mt-5 flex flex-wrap items-center gap-x-2 text-sm text-muted tabular-nums">
             <span className="live-dot" aria-hidden />
             <span>
-              <span className="text-ink">{today.toLocaleString()}</span> posted today
+              <span className="text-ink">{openJobs.toLocaleString()}</span> open US roles
             </span>
-            <span aria-hidden>·</span>
-            <span>{openJobs.toLocaleString()} open US roles</span>
-            {pulse.last_ingest && (
+            {pulse.last_24h > 0 && (
               <>
                 <span aria-hidden>·</span>
-                <span>refreshed {ago(pulse.last_ingest)}</span>
+                <span>{today.toLocaleString()} posted today</span>
               </>
             )}
           </p>
@@ -159,16 +172,8 @@ export default function Home() {
       </section>
 
       {latest.length > 0 && (
-        <section className="border-t border-line pt-6">
-          <div className="flex items-center justify-between text-sm">
-            <span className="inline-flex items-center gap-2 text-ink-soft">
-              <span className="live-dot" aria-hidden /> Right now
-            </span>
-            <span className="text-muted">What you get, on a job posted today</span>
-          </div>
-          <div className="mt-6">
-            <LiveExample jobs={latest.slice(0, 6)} />
-          </div>
+        <section className="border-t border-line pt-8">
+          <LiveExample jobs={latest.slice(0, 6)} />
         </section>
       )}
 

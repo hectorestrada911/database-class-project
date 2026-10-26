@@ -94,6 +94,22 @@ input, textarea, select { color-scheme: dark; }
 }
 .slide-in { animation: slide-in 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 
+@keyframes pop {
+  0% { transform: scale(0.5); opacity: 0; }
+  60% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.pop { animation: pop 0.42s cubic-bezier(0.2, 0.8, 0.2, 1.2) both; }
+
+@keyframes draw { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.thread { transform-origin: top; animation: draw 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.1s both; }
+
+@keyframes burst {
+  0% { box-shadow: 0 0 0 0 rgb(74 222 128 / 0.5); }
+  100% { box-shadow: 0 0 0 22px rgb(74 222 128 / 0); }
+}
+.burst { animation: burst 0.9s ease-out both; }
+
 @keyframes shimmer { to { background-position: -200% 0; } }
 .skeleton {
   background: linear-gradient(90deg, var(--color-sand) 25%, var(--color-paper) 50%, var(--color-sand) 75%);

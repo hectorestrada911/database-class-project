@@ -454,6 +454,7 @@ export default function Finder() {
                 </h1>
                 <p className="text-sm text-muted">{data.search.used_resume ? 'Ranked by resume fit and freshness' : 'Ranked by title match and freshness'}</p>
               </div>
+              {data.results.length > 0 && <p className="mt-2 text-[17px] text-ink-soft">Each one comes with the person to message there, and your note, already written.</p>}
 
               {locked.length > 0 && <FreshLock jobs={locked} role={data.search.role_query} />}
               {locked.length > 0 && visible.length > 0 && (
@@ -463,7 +464,7 @@ export default function Finder() {
               {hint && data.results.length > 0 && (
                 <div className="rise mt-5 flex items-center gap-3 rounded-xl border border-sage/30 bg-sage-soft px-4 py-3 text-sm text-ink">
                   <span className="live-dot shrink-0" aria-hidden />
-                  <span className="flex-1">Open any job. We'll show you who should hear from you there, and the note we wrote them.</span>
+                  <span className="flex-1">Open any job. You'll get the person to message, and your note, ready to copy. Three steps, about a minute.</span>
                   <button
                     onClick={() => {
                       markHintSeen()
@@ -547,7 +548,7 @@ export default function Finder() {
                             {j.saved ? <BookmarkCheck className="h-5 w-5 text-ember" /> : <Bookmark className="h-5 w-5" />}
                           </button>
                           <span className="hidden items-center gap-1 whitespace-nowrap text-sm text-muted transition group-hover:text-ink sm:inline-flex">
-                            Who to reach <ArrowRight className="h-3.5 w-3.5" />
+                            Who to message <ArrowRight className="h-3.5 w-3.5" />
                           </span>
                         </div>
                       </div>
