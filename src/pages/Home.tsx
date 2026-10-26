@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import StartSearch from '../components/StartSearch'
@@ -26,7 +26,7 @@ function useCountUp(n: number | undefined) {
   return v
 }
 
-const ROTATE_MS = 7000
+const ROTATE_MS = 6500
 
 // Skills too generic to make a note sound specific.
 const GENERIC = /^(performance|debugging|code review|security|system design|unit testing|agile|data structures|object oriented|api design|communication|leadership|testing)$/i
@@ -34,32 +34,32 @@ const GENERIC = /^(performance|debugging|code review|security|system design|unit
 // Board names are sometimes "Company - Division" or "Company USA".
 const tidy = (name: string) => name.replace(/\s+-\s+.*$/, '').replace(/\s+(USA|US|Inc\.?|LLC)$/i, '').trim()
 
-/**
- * The product, shown on one real job: posted hours ago, who to reach there,
- * and the note. Cycles through today's postings. Nothing here is invented;
- * the job, the company and the skills come from the database, and the person
- * is a role, never a name.
- */
-function LiveExample({ jobs }: { jobs: Latest }) {
-  const [i, setI] = useState(0)
-  const [detail, setDetail] = useState<JobDetail | null>(null)
-  const [fade, setFade] = useState(true)
-  const job = jobs[i]
-
+/** Types `target` one character at a time. Returns the text so far and whether it is finished. */
+function useTyped(target: string) {
+  const [s, setS] = useState('')
   useEffect(() => {
-    if (jobs.length < 2) return
+    setS('')
+    if (!target) return
+    let i = 0
     const t = setInterval(() => {
-      setFade(false)
-      setTimeout(() => {
-        setI((x) => (x + 1) % jobs.length)
-        setFade(true)
-      }, 260)
-    }, ROTATE_MS)
+      i++
+      setS(target.slice(0, i))
+      if (i >= target.length) clearInterval(t)
+    }, 38)
     return () => clearInterval(t)
-  }, [jobs.length])
+  }, [target])
+  return { text: s, done: s.length > 0 && s === target }
+}
+
+/**
+ * What the search box will return for the role being typed into it: one real
+ * job, the person to message there, and the note. Nothing is invented; the
+ * job and company are from the database and the person is a role, never a name.
+ */
+function Preview({ job, show }: { job: Latest[number]; show: boolean }) {
+  const [detail, setDetail] = useState<JobDetail | null>(null)
 
   useEffect(() => {
-    if (!job) return
     let live = true
     api.job(job.job_id).then((d) => live && setDetail(d)).catch(() => {})
     return () => {
@@ -67,8 +67,7 @@ function LiveExample({ jobs }: { jobs: Latest }) {
     }
   }, [job])
 
-  if (!job) return null
-  const role = detail?.roles?.[0]
+  const role = detail?.job.job_id === job.job_id ? detail.roles?.[0] : undefined
   const skills = detail?.job.job_id === job.job_id ? detail.skills.filter((s) => !GENERIC.test(s)) : []
   const note = draftMessage({
     channel: 'linkedin',
@@ -83,47 +82,33 @@ function LiveExample({ jobs }: { jobs: Latest }) {
   }).body
   const target = roleAndTeam(job.title).role
 
-  const who = role?.label ?? 'Technical Recruiter'
-  const why = role?.why ?? 'Owns the pipeline for this role and can move you to a hiring manager in a day.'
-
   return (
-    <div className={`transition-opacity duration-300 ${fade ? 'opacity-100' : 'opacity-0'}`}>
-      <p className="flex items-center gap-2 text-sm text-ink-soft">
-        <span className="live-dot" aria-hidden /> One from the database, right now
-      </p>
+    <div className={`transition-all duration-500 ${show ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-1 opacity-0'}`}>
+      <div className="rounded-xl border border-line bg-paper p-4">
+        <div className="flex items-center justify-between gap-3 text-xs">
+          <span className="inline-flex items-center gap-1.5 text-sage">
+            <span className="h-1.5 w-1.5 rounded-full bg-sage" /> Posted {ago(job.posted_at)}
+          </span>
+          <span className="truncate text-muted">
+            {job.company} · {job.is_remote ? 'Remote' : job.location.split(',')[0]}
+          </span>
+        </div>
+        <p className="mt-1.5 truncate text-[15px] text-ink">{job.title}</p>
 
-      {/* The thread: three real artifacts, drawn in one after another. Remounts per job so it replays. */}
-      <ol key={job.job_id} className="relative mt-6">
-        <span aria-hidden className="thread absolute bottom-6 left-[5px] top-3 w-px bg-line" />
-
-        <li className="rise relative pb-8 pl-8">
-          <span className="absolute left-0 top-1.5 h-[11px] w-[11px] rounded-full border-2 border-cream bg-sage" />
-          <p className="text-sm text-sage">Posted {ago(job.posted_at)}</p>
-          <p className="mt-0.5 text-[17px] text-ink">
-            {job.title} <span className="text-ink-soft">at {job.company}</span>
-          </p>
-          <p className="text-sm text-muted">{job.is_remote ? 'Remote, US' : job.location}</p>
-        </li>
-
-        <li className="rise rise-2 relative pb-8 pl-8">
-          <span className="absolute left-0 top-1.5 h-[11px] w-[11px] rounded-full border-2 border-cream bg-ink" />
-          <p className="text-sm text-muted">We found who to message</p>
-          <p className="mt-0.5 text-[17px] text-ink">
-            {who} <span className="text-ink-soft">at {job.company}</span>
-          </p>
-          <p className="text-sm text-muted">{why}</p>
-        </li>
-
-        <li className="rise rise-3 relative pl-8">
-          <span className="absolute left-0 top-1.5 h-[11px] w-[11px] rounded-full border-2 border-cream bg-ink" />
-          <p className="text-sm text-muted">And wrote your note</p>
-          <blockquote className="mt-2 rounded-xl border border-line bg-paper px-4 py-3 text-[15px] leading-relaxed text-ink">{note}</blockquote>
-          <p className="mt-2 text-sm text-muted">Fits a LinkedIn request. With your name and resume it reads as you.</p>
-        </li>
-      </ol>
-
-      <Link to={`/find?role=${encodeURIComponent(target)}`} className="mt-8 inline-flex h-10 items-center gap-2 rounded-lg bg-ink px-4 text-sm font-medium text-cream transition hover:bg-ink/85">
-        Do this for {target} <ArrowRight className="h-4 w-4" />
+        <ol key={job.job_id} className="relative mt-4 space-y-3 pl-5">
+          <span aria-hidden className="thread absolute bottom-2 left-[3px] top-1 w-px bg-line" />
+          <li className="rise rise-1 relative text-sm">
+            <span className="absolute -left-5 top-1.5 h-[7px] w-[7px] rounded-full bg-ink" />
+            <span className="text-muted">Message</span> <span className="text-ink">{role?.label ?? 'Technical Recruiter'}</span>
+          </li>
+          <li className="rise rise-3 relative text-sm">
+            <span className="absolute -left-5 top-1.5 h-[7px] w-[7px] rounded-full bg-ink" />
+            <span className="line-clamp-2 text-ink-soft">“{note}”</span>
+          </li>
+        </ol>
+      </div>
+      <Link to={`/find?role=${encodeURIComponent(target)}`} className="mt-3 inline-flex items-center gap-1.5 text-sm text-ink-soft transition hover:text-ink">
+        Do this for {target} <ArrowRight className="h-3.5 w-3.5" />
       </Link>
     </div>
   )
@@ -132,50 +117,58 @@ function LiveExample({ jobs }: { jobs: Latest }) {
 export default function Home() {
   const [pulse, setPulse] = useState<Pulse | null>(null)
   const [latest, setLatest] = useState<Latest>([])
+  const [i, setI] = useState(0)
   const openJobs = useCountUp(pulse?.open_jobs)
-  const today = useCountUp(pulse?.last_24h)
 
   useEffect(() => {
     api.pulse().then(setPulse).catch(() => {})
     api.latest(8).then(setLatest).catch(() => {})
   }, [])
 
+  // One demo per job: distinct roles, so the box types something new each time.
+  const demos = useMemo(() => {
+    const seen = new Set<string>()
+    return latest.filter((j) => {
+      const r = roleAndTeam(j.title).role
+      // Titles like "Summer 2027 - Software Engineer Intern" lead with the season, not the role.
+      if (/\d|\b(summer|fall|spring|winter|remote|usa?)\b/.test(r) || r.length < 4) return false
+      if (seen.has(r)) return false
+      seen.add(r)
+      return true
+    })
+  }, [latest])
+  const demo = demos[i % Math.max(1, demos.length)]
+  const typed = useTyped(demo ? roleAndTeam(demo.title).role : '')
+
+  useEffect(() => {
+    if (demos.length < 2) return
+    const t = setInterval(() => setI((x) => (x + 1) % demos.length), ROTATE_MS)
+    return () => clearInterval(t)
+  }, [demos.length])
+
   const companies = [...new Set((pulse?.top_companies ?? []).map((c) => tidy(c.company)))].slice(0, 6)
   const more = pulse ? Math.max(0, pulse.companies_hiring - companies.length) : 0
 
   return (
     <div className="mx-auto max-w-2xl px-6">
-      <section className="pb-14 pt-28 sm:pt-36">
-        <h1 className="rise font-serif text-[2.75rem] leading-[1.02] sm:text-6xl">
-          Every new job comes with the person to message.
-        </h1>
-        <p className="rise rise-1 mt-5 max-w-lg text-[17px] leading-relaxed text-ink-soft">
-          Type a role. We find who's hiring it and write your note to them. You send it before the applicant pile forms.
-        </p>
+      <section className="pb-16 pt-24 sm:pt-32">
+        <h1 className="rise font-serif text-5xl leading-[1] sm:text-7xl">Know who to message.</h1>
+        <p className="rise rise-1 mt-5 text-[17px] leading-relaxed text-ink-soft">The person behind every new job, and your note to them.</p>
         <div className="rise rise-2 mt-8">
-          <StartSearch dark />
+          <StartSearch hint={typed.text} />
         </div>
+        {demo && (
+          <div className="mt-4 min-h-[11.5rem]">
+            <Preview job={demo} show={typed.done} />
+          </div>
+        )}
         {pulse && (
-          <p className="rise rise-3 mt-5 flex flex-wrap items-center gap-x-2 text-sm text-muted tabular-nums">
+          <p className="rise rise-3 mt-6 flex items-center gap-2 text-sm text-muted tabular-nums">
             <span className="live-dot" aria-hidden />
-            <span>
-              <span className="text-ink">{openJobs.toLocaleString()}</span> open US roles
-            </span>
-            {pulse.last_24h > 0 && (
-              <>
-                <span aria-hidden>·</span>
-                <span>{today.toLocaleString()} posted today</span>
-              </>
-            )}
+            <span className="text-ink">{openJobs.toLocaleString()}</span> open US roles
           </p>
         )}
       </section>
-
-      {latest.length > 0 && (
-        <section className="border-t border-line pt-8">
-          <LiveExample jobs={latest.slice(0, 6)} />
-        </section>
-      )}
 
       {companies.length > 0 && (
         <section className="mt-20 border-t border-line pt-6">
