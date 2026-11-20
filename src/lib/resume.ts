@@ -3,7 +3,15 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
-export async function readResume(file: File): Promise<string> {
+// A horizontal jump this wide (in PDF points) is a right-aligned date or city, not a space.
+const COLUMN_GAP = 18
+
+/**
+ * The resume as lines of text. A tab marks where a line jumps to its
+ * right-aligned part ("Software Engineer Intern⇥Jul 2026 – Oct 2026"), which
+ * is what lets the tailored copy be laid out like the original.
+ */
+export async function readResumeLayout(file: File): Promise<string> {
   if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
     const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise
     const pages: string[] = []
@@ -12,13 +20,20 @@ export async function readResume(file: File): Promise<string> {
       const content = await page.getTextContent()
       let line = ''
       let lastY: number | null = null
+      let lastEnd: number | null = null
       const out: string[] = []
       for (const item of content.items) {
         if (!('str' in item)) continue
+        const x = item.transform[4]
         const y = item.transform[5]
         if (lastY !== null && Math.abs(y - lastY) > 2) {
           out.push(line)
           line = ''
+          lastEnd = null
+        }
+        if (item.str.trim()) {
+          if (lastEnd !== null && x - lastEnd > COLUMN_GAP && line.trim()) line = `${line.replace(/\s+$/, '')}\t`
+          lastEnd = x + item.width
         }
         line += item.str
         lastY = y
@@ -26,9 +41,16 @@ export async function readResume(file: File): Promise<string> {
       out.push(line)
       pages.push(out.join('\n'))
     }
-    return pages.join('\n').replace(/[ \t]+/g, ' ').trim()
+    return pages.join('\n').replace(/ +/g, ' ').replace(/ ?\t ?/g, '\t').trim()
   }
-  return (await file.text()).trim()
+  return (await file.text()).replace(/\r/g, '').trim()
+}
+
+/** Plain text, one space between words. This is what the database stores and matches on. */
+export const flatten = (layout: string) => layout.replace(/[ \t]+/g, ' ').trim()
+
+export async function readResume(file: File): Promise<string> {
+  return flatten(await readResumeLayout(file))
 }
 
 const ROLE_HINTS: [RegExp, string][] = [
@@ -63,5 +85,7 @@ export function guessSchool(text: string): string {
 
 export function guessName(text: string): string {
   const firstLine = text.split('\n').map((l) => l.trim()).find((l) => l.length > 2) || ''
-  return /^[A-Z][a-zA-Z'-]+(?: [A-Z][a-zA-Z'.-]+){1,3}$/.test(firstLine) ? firstLine : ''
+  if (!/^[A-Z][a-zA-Z'-]+(?: [A-Z][a-zA-Z'.-]+){1,3}$/.test(firstLine)) return ''
+  // Resumes often set the name in capitals. A note should not shout it.
+  return firstLine === firstLine.toUpperCase() ? firstLine.toLowerCase().replace(/(^|[\s'-])([a-z])/g, (_, a, b) => a + b.toUpperCase()) : firstLine
 }

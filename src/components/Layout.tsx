@@ -8,7 +8,8 @@ import { openPaywall, usePlan } from '../lib/plan'
 const REPO = 'https://github.com/hectorestrada911/database-class-project'
 
 const appLinks = [
-  { to: '/find', label: 'Find jobs' },
+  { to: '/today', label: 'Today' },
+  { to: '/find', label: 'Search' },
   { to: '/pipeline', label: 'Pipeline' },
   { to: '/profile', label: 'Profile' },
 ]
@@ -67,30 +68,32 @@ export default function Layout() {
     <div className="flex min-h-screen flex-col">
       <Paywall />
       <nav className="sticky top-0 z-30 border-b border-line/80 bg-cream/80 backdrop-blur-lg">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-6">
-          <Link to="/" aria-label="Leadline home">
-            <Logo />
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
+          <Link to="/" aria-label="Leadline home" className="shrink-0">
+            <Logo compact />
           </Link>
           <div className="flex items-center gap-0.5">
             {appLinks.map((l) => (
               <NavLink
                 key={l.to}
                 to={l.to}
-                className={({ isActive }) => `inline-flex h-8 items-center rounded-md px-2.5 text-sm transition ${isActive ? 'text-ink' : 'text-muted hover:text-ink'}`}
+                className={({ isActive }) => `h-8 items-center rounded-md px-2 text-sm transition sm:px-2.5 ${l.to === '/profile' ? 'hidden sm:inline-flex' : 'inline-flex'} ${isActive ? 'text-ink' : 'text-muted hover:text-ink'}`}
               >
                 {l.label}
               </NavLink>
             ))}
           </div>
-          <div className="ml-auto flex items-center gap-2">
-            <ProjectMenu />
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <div className="hidden sm:block">
+              <ProjectMenu />
+            </div>
             {pro ? (
               <button onClick={() => openPaywall('pricing')} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sage/30 bg-sage-soft px-3 text-sm font-medium text-sage">
                 Pro
               </button>
             ) : (
-              <Link to="/find" className="inline-flex h-8 items-center rounded-lg bg-ink px-3 text-sm font-medium text-cream transition hover:bg-ink/85">
-                Start free
+              <Link to="/today" className="inline-flex h-8 items-center whitespace-nowrap rounded-lg bg-ink px-3 text-sm font-medium text-cream transition hover:bg-ink/85">
+                Get my ten
               </Link>
             )}
           </div>
@@ -105,7 +108,7 @@ export default function Layout() {
         <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:grid-cols-[2fr_1fr_1fr]">
           <div>
             <Logo />
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">Jobs posted today, the people who read the applications, and a first message worth answering.</p>
+            <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">Ten fresh jobs a day, the person to message at each, and your resume fitted to the job.</p>
           </div>
           <div>
             <p className="text-sm font-medium">Product</p>

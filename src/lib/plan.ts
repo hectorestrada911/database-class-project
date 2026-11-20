@@ -6,6 +6,9 @@ import { useEffect, useReducer } from 'react'
 export const FREE_NOTES = 3
 export const PRO_PRICE = '$12'
 
+/** Testing build: every note is open, and lists include jobs posted today. Flip off before launch. */
+export const TESTING = true
+
 const PLAN_KEY = 'leadline.plan'
 const NOTES_KEY = 'leadline.notes'
 
@@ -42,12 +45,14 @@ export const notesUsed = () => usedJobs().length
 
 /** A job's note is open if you're Pro, already opened it, or still have free notes. */
 export function noteUnlocked(jobId: number) {
+  if (TESTING) return true
   const u = usedJobs()
   return isPro() || u.includes(jobId) || u.length < FREE_NOTES
 }
 
 /** Counts a free note the first time a job's note is shown. */
 export function useFreeNote(jobId: number) {
+  if (TESTING) return
   const u = usedJobs()
   if (isPro() || u.includes(jobId) || u.length >= FREE_NOTES) return
   u.push(jobId)

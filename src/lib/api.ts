@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { brand } from './companies'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string
@@ -62,6 +63,8 @@ export interface Pipeline {
   history: { job_id: number; from_stage: Stage | null; to_stage: Stage; changed_at: string; title: string; company: string }[]
 }
 
+export interface FieldJob { job_id: number; title: string; company: string; location: string; is_remote: boolean; posted_at: string }
+
 export interface Pulse {
   open_jobs: number
   last_24h: number
@@ -101,10 +104,19 @@ async function withWs<T>(fn: string, args: Record<string, unknown> = {}): Promis
   return rpc<T>(fn, { p_ws, ...args })
 }
 
+// Boards name companies by token ("Openai", "Doordashusa"). Everything the app shows or searches with gets the real spelling.
+const named = <T extends { company: string }>(x: T): T => ({ ...x, company: brand(x.company) })
+const namedSearch = (r: SearchResponse): SearchResponse => ({ ...r, results: r.results.map(named) })
+
 export const api = {
   pulse: () => rpc<Pulse>('market_pulse'),
   latest: (limit = 8) =>
-    rpc<{ job_id: number; title: string; company: string; location: string; is_remote: boolean; level: string; posted_at: string; url: string }[]>('latest_jobs', { p_limit: limit }),
+    rpc<{ job_id: number; title: string; company: string; location: string; is_remote: boolean; level: string; posted_at: string; url: string }[]>('latest_jobs', { p_limit: limit }).then((r) => r.map(named)),
+  companyNews: (limit = 200) =>
+    rpc<{ company: string; open_roles: number; posted_this_week: number; latest_post: string; latest_job_id: number; latest_title: string }[]>('company_news', { p_limit: limit }),
+  /** For each title query: open roles, new this week, and the newest role at each of the named companies. */
+  fieldBoard: (queries: string[], names: string[], per = 12) =>
+    rpc<{ query: string; open: number; new_this_week: number; jobs: FieldJob[] }[]>('field_board', { p_queries: queries, p_names: names, p_per: per }),
   profile: () => withWs<Profile>('get_profile'),
   updateProfile: (p: { name: string; school: string; gradYear: number | null; proof: string }) =>
     withWs<void>('update_profile', { p_name: p.name, p_school: p.school, p_grad_year: p.gradYear, p_proof: p.proof }),
@@ -118,10 +130,10 @@ export const api = {
       p_remote_only: o.remoteOnly,
       p_max_age_days: o.maxAgeDays,
       p_limit: 100,
-    }),
-  getSearch: (id: number) => withWs<SearchResponse>('get_search', { p_search_id: id }),
+    }).then(namedSearch),
+  getSearch: (id: number) => withWs<SearchResponse>('get_search', { p_search_id: id }).then(namedSearch),
   searches: () => withWs<{ search_id: number; role_query: string; level_filter: Level; created_at: string; results: number }[]>('list_searches'),
-  job: (id: number) => withWs<JobDetail>('get_job', { p_job_id: id }),
+  job: (id: number) => withWs<JobDetail>('get_job', { p_job_id: id }).then((d) => ({ ...d, job: named(d.job) })),
   saveContact: (o: { jobId: number; roleId: number; name: string; linkedin: string; email: string }) =>
     withWs<number>('save_contact', { p_job_id: o.jobId, p_role_id: o.roleId, p_name: o.name, p_linkedin: o.linkedin, p_email: o.email }),
   deleteContact: (id: number) => withWs<void>('delete_contact', { p_contact_id: id }),
@@ -139,7 +151,7 @@ export const api = {
   deleteMessage: (id: number) => withWs<void>('delete_message', { p_message_id: id }),
   setStage: (jobId: number, stage: Stage) => withWs<void>('set_stage', { p_job_id: jobId, p_stage: stage }),
   unsave: (jobId: number) => withWs<void>('unsave_job', { p_job_id: jobId }),
-  pipeline: () => withWs<Pipeline>('get_pipeline'),
+  pipeline: () => withWs<Pipeline>('get_pipeline').then((p) => ({ ...p, jobs: (p.jobs ?? []).map(named), history: (p.history ?? []).map(named) })),
 }
 
 async function server<T>(path: string, body?: unknown): Promise<T> {
@@ -156,6 +168,7 @@ export const ai = {
   discover: (role: string, level: Level) =>
     server<{ suggested: number; verified: number; inserted: number; companies: number }>('discover', { role, level }),
   write: (input: unknown) => server<{ subject: string | null; body: string }>('write', input),
+  tailor: (input: unknown) => server<{ summary: string | null; bullets: { id: string; text: string }[] }>('tailor', input),
 }
 
 export function ago(iso: string): string {
@@ -165,6 +178,16 @@ export function ago(iso: string): string {
   const d = Math.round(h / 24)
   return d === 1 ? 'yesterday' : `${d}d ago`
 }
+
+/** One city for a line of text: "Atlanta; Austin; Boston" and "HQ: San Francisco, CA" both shorten. */
+export const place = (j: { location: string; is_remote: boolean }) =>
+  j.is_remote
+    ? 'Remote'
+    : (j.location || '')
+        .replace(/^(HQ|Hybrid|On-?site|In[- ]office)\s*[:-]\s*/i, '')
+        .replace(/^US-[A-Z]{2}-/, '')
+        .split(/[,;|]|\s\/\s/)[0]
+        .trim() || 'United States'
 
 export const LEVELS: { id: Level; label: string }[] = [
   { id: 'any', label: 'Any level' },

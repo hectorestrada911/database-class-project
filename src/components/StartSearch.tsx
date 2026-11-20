@@ -7,14 +7,14 @@ import { uploadResume } from '../lib/flow'
  * The search box. `hint` is a role being typed into the empty field by the
  * page, so the box demos itself; it disappears the moment the user types.
  */
-export default function StartSearch({ hint = '' }: { dark?: boolean; hint?: string }) {
+export default function StartSearch({ hint = '', to = '/find', cta = 'Search', focus = true, big = false }: { hint?: string; to?: '/find' | '/today'; cta?: string; focus?: boolean; big?: boolean }) {
   const nav = useNavigate()
   const [role, setRole] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
-  const go = (r: string, extra = '') => nav(`/find?role=${encodeURIComponent(r.trim())}${extra}`)
+  const go = (r: string, extra = '') => nav(`${to}?role=${encodeURIComponent(r.trim())}${extra}`)
 
   async function onFile(file: File | undefined) {
     if (!file) return
@@ -37,22 +37,24 @@ export default function StartSearch({ hint = '' }: { dark?: boolean; hint?: stri
           if (role.trim().length > 1) go(role)
           else if (hint) go(hint)
         }}
-        className="flex h-14 items-center gap-2 rounded-xl border border-line bg-paper pl-4 pr-2 shadow-card transition focus-within:border-ink/30 focus-within:ring-4 focus-within:ring-ink/5"
+        className={`flex items-center gap-2 border bg-paper shadow-card transition focus-within:border-ink/40 focus-within:ring-4 focus-within:ring-ink/5 ${
+          big ? 'h-16 rounded-2xl border-white/15 pl-5 pr-2.5 text-lg sm:h-[4.5rem] sm:pl-6 sm:pr-3' : 'h-14 rounded-xl border-line pl-4 pr-2 text-base'
+        }`}
       >
-        <Search className="h-4 w-4 shrink-0 text-muted" />
+        <Search className={`shrink-0 text-muted ${big ? 'h-5 w-5' : 'h-4 w-4'}`} />
         <div className="relative min-w-0 flex-1">
           <input
-            autoFocus
+            autoFocus={focus}
             value={role}
             onChange={(e) => setRole(e.target.value)}
             placeholder={hint ? '' : 'Role you want'}
-            className="w-full bg-transparent text-base text-ink outline-none placeholder:text-muted"
+            className="w-full bg-transparent text-ink outline-none placeholder:text-muted"
             aria-label="Role you want"
           />
           {!role && hint && (
-            <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 flex items-center text-base text-muted">
+            <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-nowrap text-muted">
               {hint}
-              <span className="caret ml-px inline-block h-5 w-px bg-ink-soft" />
+              <span className="caret ml-px inline-block h-[1.2em] w-px bg-ink-soft" />
             </span>
           )}
         </div>
@@ -67,8 +69,8 @@ export default function StartSearch({ hint = '' }: { dark?: boolean; hint?: stri
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
           <span className="hidden sm:inline">{busy ? 'Reading…' : 'Resume'}</span>
         </button>
-        <button type="submit" disabled={busy} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-ink px-4 text-sm font-medium text-cream transition hover:bg-ink/85 disabled:opacity-40">
-          Search <ArrowRight className="h-3.5 w-3.5" />
+        <button type="submit" disabled={busy} aria-label={cta || 'Go'} className={`inline-flex shrink-0 items-center justify-center gap-1.5 bg-ink font-medium text-cream transition hover:bg-ink/85 disabled:opacity-40 ${big ? 'h-11 rounded-xl text-[15px] sm:h-12' : 'h-10 rounded-lg text-sm'} ${cta ? (big ? 'px-4 sm:px-5' : 'px-4') : 'w-10'}`}>
+          {cta} <ArrowRight className="h-3.5 w-3.5" />
         </button>
         <input ref={fileRef} type="file" accept=".pdf,.txt,.md" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
       </form>

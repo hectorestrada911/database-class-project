@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Check, Link2 } from 'lucide-react'
 
 export const btn = {
   primary:
@@ -81,7 +82,7 @@ export function Linkedin({ className = '' }: { className?: string }) {
   )
 }
 
-export function Logo({ light = false }: { light?: boolean }) {
+export function Logo({ light = false, compact = false }: { light?: boolean; compact?: boolean }) {
   return (
     <span className={`inline-flex items-center gap-2 ${light ? 'text-cream' : 'text-ink'}`}>
       <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" aria-hidden="true">
@@ -89,7 +90,43 @@ export function Logo({ light = false }: { light?: boolean }) {
         <path d="M8 6.5v11h8.5" stroke={light ? '#0c0c0d' : 'var(--color-cream)'} strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         <circle cx="16.5" cy="8.5" r="1.9" fill="#3fb68b" />
       </svg>
-      <span className="font-serif text-[17px] leading-none tracking-tight">Leadline</span>
+      <span className={`font-serif text-[17px] leading-none tracking-tight ${compact ? 'hidden sm:inline' : ''}`}>Leadline</span>
     </span>
+  )
+}
+
+/** Puts text on the clipboard, including where the async API is refused. */
+export async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    ta.remove()
+  }
+}
+
+/** "https://job-boards.greenhouse.io/openai/jobs/123" as people would say it. */
+export const shortUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/$/, '')
+
+/** Copies a job posting's link, and says so. */
+export function CopyLink({ url, className = btn.ghost, label = 'Copy link' }: { url: string; className?: string; label?: string }) {
+  const [done, setDone] = useState(false)
+  return (
+    <button
+      type="button"
+      onClick={async (e) => {
+        e.stopPropagation()
+        await copyText(url)
+        setDone(true)
+        setTimeout(() => setDone(false), 1800)
+      }}
+      className={className}
+    >
+      {done ? <Check className="check-in h-4 w-4 text-sage" /> : <Link2 className="h-4 w-4" />} {done ? 'Copied' : label}
+    </button>
   )
 }

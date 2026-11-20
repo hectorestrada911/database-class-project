@@ -11,6 +11,7 @@ import {
   FREE_NOTES,
   FRESH_HOURS,
   PRO_PRICE,
+  TESTING,
   hintSeen,
   levelPref,
   markHintSeen,
@@ -191,8 +192,9 @@ export default function Finder() {
   }, [])
 
   const fresh = data ? data.results.filter((r) => r.hours_ago < FRESH_HOURS) : []
-  const locked = pro ? [] : fresh
-  const visible = data ? (pro ? data.results : data.results.filter((r) => r.hours_ago >= FRESH_HOURS)) : []
+  const showFresh = pro || TESTING
+  const locked = showFresh ? [] : fresh
+  const visible = data ? (showFresh ? data.results : data.results.filter((r) => r.hours_ago >= FRESH_HOURS)) : []
 
   useEffect(() => {
     if (data) setSearchContext({ role: data.search.role_query, jobs: data.results.length, fresh: data.results.filter((r) => r.hours_ago < FRESH_HOURS).length })

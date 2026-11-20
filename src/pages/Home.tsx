@@ -1,41 +1,24 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
-import StartSearch from '../components/StartSearch'
-import { api, ago, type JobDetail, type Pulse } from '../lib/api'
-import { draftMessage, roleAndTeam } from '../lib/messages'
+import FieldHero from '../components/FieldHero'
+import { CompanyIcon } from '../components/JobRow'
+import JobPanel from '../components/JobPanel'
+import { api, ago, type JobDetail, type Profile, type Pulse } from '../lib/api'
+import { brand, known, reposts } from '../lib/companies'
+import { draftMessage } from '../lib/messages'
 import { FREE_NOTES, PRO_PRICE, openPaywall } from '../lib/plan'
+import { skillLabel } from '../lib/skills'
+import { GENERIC } from '../lib/tailor'
+import { DAILY } from '../lib/today'
 
 type Latest = Awaited<ReturnType<typeof api.latest>>
+type News = Awaited<ReturnType<typeof api.companyNews>>
 
-/** Counts from 0 to n over ~700ms the first time n arrives. */
-function useCountUp(n: number | undefined) {
-  const [v, setV] = useState(0)
-  useEffect(() => {
-    if (n === undefined) return
-    const start = performance.now()
-    let raf = 0
-    const step = (t: number) => {
-      const p = Math.min(1, (t - start) / 700)
-      setV(Math.round(n * (1 - Math.pow(1 - p, 3))))
-      if (p < 1) raf = requestAnimationFrame(step)
-    }
-    raf = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(raf)
-  }, [n])
-  return v
-}
+const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-const ROTATE_MS = 6500
-
-// Skills too generic to make a note sound specific.
-const GENERIC = /^(performance|debugging|code review|security|system design|unit testing|agile|data structures|object oriented|api design|communication|leadership|testing)$/i
-
-// Board names are sometimes "Company - Division" or "Company USA".
-const tidy = (name: string) => name.replace(/\s+-\s+.*$/, '').replace(/\s+(USA|US|Inc\.?|LLC)$/i, '').trim()
-
-/** Types `target` one character at a time. Returns the text so far and whether it is finished. */
-function useTyped(target: string) {
+/** Types `target` one character at a time. */
+function useTyped(target: string, ms = 38) {
   const [s, setS] = useState('')
   useEffect(() => {
     setS('')
@@ -45,71 +28,194 @@ function useTyped(target: string) {
       i++
       setS(target.slice(0, i))
       if (i >= target.length) clearInterval(t)
-    }, 38)
+    }, ms)
     return () => clearInterval(t)
-  }, [target])
-  return { text: s, done: s.length > 0 && s === target }
+  }, [target, ms])
+  return s
 }
 
 /**
- * What the search box will return for the role being typed into it: one real
- * job, the person to message there, and the note. Nothing is invented; the
- * job and company are from the database and the person is a role, never a name.
+ * A note to the recruiter of a real posting, writing itself, then the next
+ * posting's. The company, the role and the skills are live data; the person
+ * is never named, because we never invent one.
  */
-function Preview({ job, show }: { job: Latest[number]; show: boolean }) {
-  const [detail, setDetail] = useState<JobDetail | null>(null)
+function Note({ jobs, details }: { jobs: Latest; details: Record<number, JobDetail> }) {
+  const ready = useMemo(() => jobs.filter((j) => details[j.job_id]), [jobs, details])
+  const [at, setAt] = useState(0)
+  const job = ready[at % Math.max(1, ready.length)]
+  const d = job ? details[job.job_id] : undefined
+  const to = d?.roles?.[0]?.label ?? 'Technical Recruiter'
+  const note = useMemo(
+    () =>
+      job && d
+        ? draftMessage({
+            channel: 'linkedin',
+            roleLabel: to,
+            contactName: '',
+            company: brand(job.company),
+            jobTitle: job.title,
+            level: job.level,
+            matched: d.skills.filter((s) => !GENERIC.test(s)).slice(0, 2),
+            sender: { name: '', school: '', gradYear: null, proof: '' },
+            tone: 'warm',
+          }).body
+        : '',
+    [job, d, to],
+  )
+  const typed = useTyped(still ? '' : note, 17)
+  const shown = still ? note : typed
+  const written = note.length > 0 && shown === note
 
   useEffect(() => {
-    let live = true
-    api.job(job.job_id).then((d) => live && setDetail(d)).catch(() => {})
-    return () => {
-      live = false
-    }
-  }, [job])
-
-  const role = detail?.job.job_id === job.job_id ? detail.roles?.[0] : undefined
-  const skills = detail?.job.job_id === job.job_id ? detail.skills.filter((s) => !GENERIC.test(s)) : []
-  const note = draftMessage({
-    channel: 'linkedin',
-    roleLabel: role?.label ?? 'Technical Recruiter',
-    contactName: '',
-    company: job.company,
-    jobTitle: job.title,
-    level: job.level,
-    matched: skills.slice(0, 2),
-    sender: { name: '', school: '', gradYear: null, proof: '' },
-    tone: 'warm',
-  }).body
-  const target = roleAndTeam(job.title).role
+    if (!written || still || ready.length < 2) return
+    const t = setTimeout(() => setAt((x) => x + 1), 2800)
+    return () => clearTimeout(t)
+  }, [written, ready.length])
 
   return (
-    <div className={`transition-all duration-500 ${show ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-1 opacity-0'}`}>
-      <div className="rounded-xl border border-line bg-paper p-4">
-        <div className="flex items-center justify-between gap-3 text-xs">
-          <span className="inline-flex items-center gap-1.5 text-sage">
-            <span className="h-1.5 w-1.5 rounded-full bg-sage" /> Posted {ago(job.posted_at)}
-          </span>
-          <span className="truncate text-muted">
-            {job.company} · {job.is_remote ? 'Remote' : job.location.split(',')[0]}
-          </span>
-        </div>
-        <p className="mt-1.5 truncate text-[15px] text-ink">{job.title}</p>
+    <div aria-hidden className="min-w-0 select-none">
+      <p key={job?.job_id ?? 0} className="row-in flex h-9 items-center gap-3 text-[15px] text-ink-soft">
+        {job && (
+          <>
+            <CompanyIcon name={job.company} className="h-9 w-9 rounded-[10px]" />
+            <span className="truncate">
+              To the {to.toLowerCase()} at <span className="text-ink">{brand(job.company)}</span>
+            </span>
+          </>
+        )}
+      </p>
+      <p className="mt-6 min-h-[15rem] font-serif text-[1.35rem] leading-[1.34] text-ink sm:min-h-[17rem] sm:text-[1.8rem]">
+        {shown}
+        {!still && <span className={`ml-0.5 inline-block h-[1em] w-[2px] translate-y-[0.14em] bg-sage ${written ? 'caret' : ''}`} />}
+      </p>
+      <p className="mt-4 text-sm tabular-nums text-muted">{shown.length} / 300</p>
+    </div>
+  )
+}
 
-        <ol key={job.job_id} className="relative mt-4 space-y-3 pl-5">
-          <span aria-hidden className="thread absolute bottom-2 left-[3px] top-1 w-px bg-line" />
-          <li className="rise rise-1 relative text-sm">
-            <span className="absolute -left-5 top-1.5 h-[7px] w-[7px] rounded-full bg-ink" />
-            <span className="text-muted">Message</span> <span className="text-ink">{role?.label ?? 'Technical Recruiter'}</span>
-          </li>
-          <li className="rise rise-3 relative text-sm">
-            <span className="absolute -left-5 top-1.5 h-[7px] w-[7px] rounded-full bg-ink" />
-            <span className="line-clamp-2 text-ink-soft">“{note}”</span>
-          </li>
-        </ol>
+/**
+ * A resume with the words left out, so it is nobody's in particular. The one
+ * line that names what the job asks for climbs to the top, and those skills
+ * move to the front of the list. That is all the fitting does.
+ */
+function FittedResume({ skills }: { skills: string[] }) {
+  const bar = (w: number, k: number) => <span key={k} className="h-1.5 rounded-full bg-[#dcdad5]" style={{ width: `${w}%` }} />
+  const word = (s: string) => (
+    <b key={s} className="shrink-0 text-xs font-bold leading-none text-[#111]">
+      {s}
+    </b>
+  )
+  const row = 'flex h-8 items-center gap-2'
+  const dot = <span className="text-[#999]">•</span>
+  const sink = { '--climb': '100%' } as CSSProperties
+  const [a, b, c] = skills
+  return (
+    <div className="relative">
+      {skills.length > 0 && (
+        <p className="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+          This job asks for
+          {skills.map((s) => (
+            <span key={s} className="rounded-md border border-line bg-paper px-2 py-1 text-ink-soft">
+              {s}
+            </span>
+          ))}
+        </p>
+      )}
+      <div className="rounded-xl bg-[#fbfaf8] px-8 py-7 shadow-[0_40px_80px_-30px_rgb(0_0_0/0.9)]">
+        <span className="mx-auto block h-3 w-36 rounded-full bg-[#1c1c1c]" />
+        <span className="mx-auto mt-2 block h-1.5 w-56 max-w-full rounded-full bg-[#dcdad5]" />
+
+        <p className="mt-6 border-b border-[#1c1c1c] pb-1 text-[10px] font-bold tracking-[0.14em] text-[#1c1c1c]">EXPERIENCE</p>
+        <div className="mt-2 flex items-center justify-between">
+          <span className="h-2 w-32 rounded-full bg-[#55534f]" />
+          <span className="h-1.5 w-20 rounded-full bg-[#dcdad5]" />
+        </div>
+        <div className="mt-1">
+          <div className={`${row} sink`} style={sink}>
+            {dot}
+            {[48, 28].map(bar)}
+          </div>
+          <div className={`${row} sink`} style={sink}>
+            {dot}
+            {[30, 24, 20].map(bar)}
+          </div>
+          <div className={`${row} climb relative`} style={{ '--climb': '-200%' } as CSSProperties}>
+            <span className="absolute -left-5 text-xs font-semibold text-[#16a34a]">↑</span>
+            {dot}
+            {bar(16, 0)}
+            {a && word(a)}
+            {bar(12, 1)}
+            {b && word(b)}
+            {bar(14, 2)}
+          </div>
+        </div>
+
+        <div className="mt-3 flex items-center justify-between">
+          <span className="h-2 w-28 rounded-full bg-[#55534f]" />
+          <span className="h-1.5 w-20 rounded-full bg-[#dcdad5]" />
+        </div>
+        <div className="mt-1">
+          <div className={row}>
+            {dot}
+            {bar(22, 0)}
+            {c && word(c)}
+            {bar(30, 1)}
+          </div>
+          <div className={row}>
+            {dot}
+            {[40, 34].map(bar)}
+          </div>
+        </div>
+
+        <p className="mt-5 border-b border-[#1c1c1c] pb-1 text-[10px] font-bold tracking-[0.14em] text-[#1c1c1c]">SKILLS</p>
+        <div className="mt-2 flex h-8 items-center gap-2.5">
+          {skills.slice(0, 3).map(word)}
+          {[12, 9, 14, 10].map(bar)}
+        </div>
       </div>
-      <Link to={`/find?role=${encodeURIComponent(target)}`} className="mt-3 inline-flex items-center gap-1.5 text-sm text-ink-soft transition hover:text-ink">
-        Do this for {target} <ArrowRight className="h-3.5 w-3.5" />
-      </Link>
+    </div>
+  )
+}
+
+const h2 = 'font-serif text-[2.5rem] leading-[1.04] sm:text-6xl'
+const lead = 'mt-5 max-w-sm text-[17px] leading-relaxed text-ink-soft'
+const more = 'inline-flex items-center gap-1.5 text-[15px] text-ink underline decoration-line decoration-1 underline-offset-[6px] transition hover:decoration-ink'
+
+/** Fades its children up the first time they scroll into view. */
+function Reveal({ className = '', children, id }: { className?: string; children: ReactNode; id?: string }) {
+  const ref = useRef<HTMLElement>(null)
+  const [seen, setSeen] = useState(still)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || seen) return
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && (setSeen(true), io.disconnect()), { rootMargin: '0px 0px -12% 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [seen])
+  return (
+    <section ref={ref} id={id} className={`reveal ${seen ? 'in' : ''} ${className}`}>
+      {children}
+    </section>
+  )
+}
+
+/** Companies people know that posted this week, drifting past. Point at one and it holds still; click and its newest role opens. */
+function Ticker({ news, onOpen }: { news: News; onOpen: (jobId: number) => void }) {
+  if (news.length < 6) return null
+  const lap = { '--lap': `${news.length * 5}s` } as CSSProperties
+  return (
+    <div className="ticker overflow-hidden" style={lap}>
+      <ul className="flex">
+        {[...news, ...news].map((c, n) => (
+          <li key={n} aria-hidden={n >= news.length}>
+            <button tabIndex={n >= news.length ? -1 : 0} onClick={() => onOpen(c.latest_job_id)} title={`${c.latest_title} · ${ago(c.latest_post)}`} className="group mr-10 flex items-center gap-2.5 py-2">
+              <CompanyIcon name={c.company} className="h-6 w-6 rounded-md" />
+              <span className="text-[15px] text-ink-soft transition-colors group-hover:text-ink">{known(c.company)}</span>
+              <span className="text-[13px] tabular-nums text-sage">+{c.posted_this_week}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -117,107 +223,120 @@ function Preview({ job, show }: { job: Latest[number]; show: boolean }) {
 export default function Home() {
   const [pulse, setPulse] = useState<Pulse | null>(null)
   const [latest, setLatest] = useState<Latest>([])
-  const [i, setI] = useState(0)
-  const openJobs = useCountUp(pulse?.open_jobs)
+  const [news, setNews] = useState<News>([])
+  const [details, setDetails] = useState<Record<number, JobDetail>>({})
+  const [open, setOpen] = useState<number | null>(null)
+  const [profile, setProfile] = useState<Profile | null>(null)
 
   useEffect(() => {
     api.pulse().then(setPulse).catch(() => {})
-    api.latest(8).then(setLatest).catch(() => {})
+    api
+      .latest(20)
+      .then((l) => setLatest(l.filter((j) => !reposts(j.company))))
+      .catch(() => {})
+    api.companyNews(600).then(setNews).catch(() => {})
   }, [])
 
-  // One demo per job: distinct roles, so the box types something new each time.
-  const demos = useMemo(() => {
+  // Ten of the newest postings, from as many different companies as there are.
+  const ten = useMemo(() => {
     const seen = new Set<string>()
-    return latest.filter((j) => {
-      const r = roleAndTeam(j.title).role
-      // Titles like "Summer 2027 - Software Engineer Intern" lead with the season, not the role.
-      if (/\d|\b(summer|fall|spring|winter|remote|usa?)\b/.test(r) || r.length < 4) return false
-      if (seen.has(r)) return false
-      seen.add(r)
+    const first = latest.filter((j) => {
+      const c = brand(j.company)
+      if (seen.has(c)) return false
+      seen.add(c)
       return true
     })
+    return [...first, ...latest.filter((j) => !first.includes(j))].slice(0, DAILY)
   }, [latest])
-  const demo = demos[i % Math.max(1, demos.length)]
-  const typed = useTyped(demo ? roleAndTeam(demo.title).role : '')
 
   useEffect(() => {
-    if (demos.length < 2) return
-    const t = setInterval(() => setI((x) => (x + 1) % demos.length), ROTATE_MS)
-    return () => clearInterval(t)
-  }, [demos.length])
+    for (const j of ten)
+      api
+        .job(j.job_id)
+        .then((d) => setDetails((m) => ({ ...m, [j.job_id]: d })))
+        .catch(() => {})
+  }, [ten])
 
-  const companies = [...new Set((pulse?.top_companies ?? []).map((c) => tidy(c.company)))].slice(0, 6)
-  const more = pulse ? Math.max(0, pulse.companies_hiring - companies.length) : 0
+  // What the sample resume is fitted to: the skills the newest postings name most.
+  const asked = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const d of Object.values(details)) for (const s of d.skills) if (!GENERIC.test(s)) counts.set(s, (counts.get(s) ?? 0) + 1)
+    const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => skillLabel(s))
+    return (top.length ? top : (pulse?.top_skills ?? []).filter((s) => !GENERIC.test(s.name)).map((s) => skillLabel(s.name))).slice(0, 4)
+  }, [details, pulse])
+
+  // Companies most people have heard of that posted this week, busiest first.
+  const names = useMemo(() => {
+    const seen = new Set<string>()
+    return news
+      .filter((c) => {
+        const k = known(c.company)
+        if (!k || seen.has(k)) return false
+        seen.add(k)
+        return true
+      })
+      .slice(0, 18)
+  }, [news])
+
+  function openJob(id: number) {
+    setOpen(id)
+    if (!profile) api.profile().then(setProfile).catch(() => {})
+  }
 
   return (
-    <div className="mx-auto max-w-2xl px-6">
-      <section className="pb-16 pt-24 sm:pt-32">
-        <h1 className="rise font-serif text-5xl leading-[1] sm:text-7xl">Know who to message.</h1>
-        <p className="rise rise-1 mt-5 text-[17px] leading-relaxed text-ink-soft">The person behind every new job, and your note to them.</p>
-        <div className="rise rise-2 mt-8">
-          <StartSearch hint={typed.text} />
+    <div className="overflow-x-clip">
+      <FieldHero onOpen={openJob} paused={open !== null} />
+
+      <div className="rise rise-3 mx-auto mt-16 max-w-6xl px-6 sm:mt-20">
+        <div className="flex items-center gap-8 border-y border-line py-3">
+          <p className="hidden shrink-0 text-sm text-muted sm:block">New this week</p>
+          <div className="min-w-0 flex-1">
+            <Ticker news={names} onOpen={openJob} />
+          </div>
         </div>
-        {demo && (
-          <div className="mt-4 min-h-[11.5rem]">
-            <Preview job={demo} show={typed.done} />
-          </div>
-        )}
-        {pulse && (
-          <p className="rise rise-3 mt-6 flex items-center gap-2 text-sm text-muted tabular-nums">
-            <span className="live-dot" aria-hidden />
-            <span className="text-ink">{openJobs.toLocaleString()}</span> open US roles
-          </p>
-        )}
-      </section>
+      </div>
 
-      {companies.length > 0 && (
-        <section className="mt-20 border-t border-line pt-6">
-          <p className="text-sm text-ink-soft">Hiring this week</p>
-          <p className="mt-3 text-[17px] leading-relaxed text-ink">
-            {companies.join(', ')}
-            {more > 0 && <span className="text-muted"> and {more.toLocaleString()} more companies</span>}
-          </p>
-          <p className="mt-2 text-sm text-muted">Pulled from company career pages every six hours. Jobs that close drop out on their own.</p>
-        </section>
-      )}
+      <Reveal className="mx-auto mt-24 grid max-w-6xl grid-cols-1 items-start gap-12 px-6 sm:mt-32 lg:grid-cols-2 lg:gap-24">
+        <div className="min-w-0">
+          <h2 className={h2}>
+            Who to message. <em>What to say.</em>
+          </h2>
+          <p className={lead}>Click any job. The note to its recruiter is already written.</p>
+          <Link to="/today" className={`${more} mt-7`}>
+            Get my ten <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+        <Note jobs={ten} details={details} />
+      </Reveal>
 
-      {latest.length > 0 && (
-        <section className="mt-20 border-t border-line pt-6">
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-ink-soft">Just posted</span>
-            <Link to="/find" className="text-muted hover:text-ink">All jobs →</Link>
-          </div>
-          <ul className="mt-3 divide-y divide-line">
-            {latest.map((j) => (
-              <li key={j.job_id}>
-                <Link
-                  to={`/find?role=${encodeURIComponent(roleAndTeam(j.title).role)}`}
-                  className="-mx-3 grid grid-cols-[4.5rem_1fr] items-baseline gap-3 rounded-lg px-3 py-3 transition hover:bg-sand sm:grid-cols-[4.5rem_10rem_1fr_auto]"
-                >
-                  <span className="text-sm tabular-nums text-muted">{ago(j.posted_at)}</span>
-                  <span className="truncate text-sm text-ink-soft">{j.company}</span>
-                  <span className="col-span-2 truncate text-[15px] text-ink sm:col-span-1">{j.title}</span>
-                  <span className="hidden truncate text-sm text-muted sm:block sm:max-w-44">{j.is_remote ? 'Remote' : j.location.split(',')[0]}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <Reveal className="mx-auto mt-24 grid max-w-6xl grid-cols-1 items-center gap-12 px-6 sm:mt-32 lg:grid-cols-2 lg:gap-24">
+        <div className="mx-auto w-full min-w-0 max-w-md lg:mx-0">
+          <FittedResume skills={asked} />
+        </div>
+        <div className="min-w-0">
+          <h2 className={h2}>
+            Your resume, <em>fitted.</em>
+          </h2>
+          <p className={lead}>Same facts. What the job asks for comes first.</p>
+          <Link to="/today" className={`${more} mt-7`}>
+            Fit mine <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+      </Reveal>
 
-      <section id="pricing" className="mt-20 border-t border-line pt-6">
-        <p className="text-sm text-ink-soft">Pricing</p>
-        <dl className="mt-4 divide-y divide-line">
+      <Reveal id="pricing" className="mx-auto mt-24 max-w-6xl px-6 sm:mt-32">
+        <h2 className={h2}>Free to start.</h2>
+        <dl className="mt-10 divide-y divide-line border-y border-line">
           {[
-            ['Free', '$0', `Roles a day old and up, who to reach at each company, and your first ${FREE_NOTES} notes.`],
-            ['Pro', `${PRO_PRICE} / month`, 'Roles the day they post, a note for every job, AI tailoring, whole-web search, email drafts, alerts.'],
-            ['Campus', '$4 / student', 'Everything in Pro for a whole school, with a career center dashboard.'],
+            ['Free', '$0', `Ten jobs a day, who to message, a fitted resume, ${FREE_NOTES} notes.`],
+            ['Pro', `${PRO_PRICE} / month`, 'Jobs the day they post. A note for every job. AI rewording.'],
+            ['Campus', '$4 / student', 'Pro for a whole school.'],
           ].map(([name, price, note]) => (
-            <div key={name} className="grid grid-cols-[6rem_8rem_1fr_auto] items-baseline gap-4 py-4">
-              <dt className="text-[15px] text-ink">{name}</dt>
+            <div key={name} className="grid grid-cols-[4.5rem_1fr] items-baseline gap-x-4 gap-y-1 py-5 sm:grid-cols-[6rem_8rem_1fr_auto]">
+              <dt className="text-[15px] font-medium text-ink">{name}</dt>
               <dd className="text-[15px] tabular-nums text-ink">{price}</dd>
-              <dd className="text-sm text-ink-soft">{note}</dd>
-              <dd className="text-sm">
+              <dd className="col-span-2 text-[15px] text-ink-soft sm:col-span-1">{note}</dd>
+              <dd className="col-span-2 text-sm sm:col-span-1">
                 {name === 'Pro' && (
                   <button onClick={() => openPaywall('pricing')} className="text-ink underline decoration-1 underline-offset-4 hover:text-ink-soft">
                     Start Pro
@@ -227,8 +346,44 @@ export default function Home() {
             </div>
           ))}
         </dl>
-        <p className="mt-4 text-sm text-muted">No card needed during beta.</p>
-      </section>
+      </Reveal>
+
+      <Reveal className="mx-auto mt-24 grid max-w-6xl grid-cols-1 items-end gap-10 px-6 sm:mt-32 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="min-w-0">
+          <h2 className={h2}>
+            A real database <em>underneath.</em>
+          </h2>
+          <Link to="/docs" className={`${more} mt-7`}>
+            See how it’s built <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+        <dl className="grid grid-cols-4 gap-x-8 sm:gap-x-12">
+          {[
+            ['16', 'tables'],
+            ['29', 'functions'],
+            ['5', 'triggers'],
+            ['4', 'views'],
+          ].map(([n, t]) => (
+            <div key={t}>
+              <dd className="font-serif text-4xl tabular-nums leading-none sm:text-5xl">{n}</dd>
+              <dt className="mt-2 text-sm text-muted">{t}</dt>
+            </div>
+          ))}
+        </dl>
+      </Reveal>
+
+      <Reveal className="mx-auto mt-24 max-w-6xl px-6 sm:mt-32">
+        <div className="border-t border-line pt-16">
+          <h2 className="font-serif text-5xl leading-[1] sm:text-7xl">
+            Today’s ten <em>are waiting.</em>
+          </h2>
+          <Link to="/today" className="group mt-9 inline-flex h-12 items-center gap-2 rounded-xl bg-ink px-7 text-[15px] font-medium text-cream transition hover:bg-ink/85">
+            Get my ten <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+          </Link>
+        </div>
+      </Reveal>
+
+      {open !== null && <JobPanel jobId={open} matched={[]} profile={profile} onClose={() => setOpen(null)} />}
     </div>
   )
 }

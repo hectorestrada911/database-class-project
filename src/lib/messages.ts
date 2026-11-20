@@ -1,5 +1,5 @@
 import type { Channel } from './api'
-import { article, skillLabel } from './skills'
+import { skillLabel } from './skills'
 
 export interface MessageInput {
   channel: Channel
@@ -11,6 +11,8 @@ export interface MessageInput {
   matched: string[]
   sender: { name: string; school: string; gradYear: number | null; proof: string }
   tone: 'warm' | 'direct'
+  /** The posting's URL. When set, the note ends with it so the reader knows exactly which role. */
+  link?: string
 }
 
 export interface Draft { subject: string | null; body: string }
@@ -30,58 +32,72 @@ function shortTitle(title: string): string {
   return title.replace(/\s*[(\[].*?[)\]]\s*/g, ' ').replace(/\s*[-|,].*$/, '').trim() || title
 }
 
-function intro(i: MessageInput): string {
+/** One short line about the sender. Empty when we know nothing, so the note never invents a bio. */
+function about(i: MessageInput): string {
   const year = i.sender.gradYear ? ` '${String(i.sender.gradYear).slice(-2)}` : ''
   const school = i.sender.school ? `${i.sender.school}${year}` : ''
   const skills = skillPhrase(i.matched)
-  if (school && skills) return `I'm ${article(school)} ${school} grad who works in ${skills}`
-  if (school) return `I'm ${article(school)} ${school} grad`
-  if (skills) return `I work in ${skills}`
-  return `I'm early in my career and building fast`
+  if (school && skills) return `I'm ${school}, mostly ${skills}.`
+  if (school) return `I'm ${school}.`
+  if (skills) return `I mostly work in ${skills}.`
+  return ''
 }
 
 function linkedin(i: MessageInput): string {
-  const hi = i.contactName ? `Hi ${first(i.contactName)},` : 'Hi there,'
+  const hey = i.contactName ? `Hey ${first(i.contactName)}!` : 'Hey!'
   const title = shortTitle(i.jobTitle)
+  const me = about(i)
   const proof = i.sender.proof ? ` ${i.sender.proof.replace(/\.$/, '')}.` : ''
-  const ask = i.tone === 'direct' ? 'Open to a quick chat this week?' : 'Would you be open to a quick chat?'
 
-  const byRole: Record<string, string[]> = {
-    'Technical Recruiter': [`${hi} I saw ${i.company} just posted the ${title} role. ${intro(i)}.${proof} ${ask}`],
-    'University Recruiter': [`${hi} I'm applying to ${i.company}'s ${title} role. ${intro(i)}.${proof} Is there anything that helps early career candidates stand out?`],
-    'Hiring Manager': [`${hi} I'm applying for ${title} on your team.${proof} ${intro(i)}, and I'd love 10 minutes to learn what the team is building next.`],
-    'Peer on the Team': [`${hi} I'm applying for ${title} at ${i.company}. ${intro(i)}.${proof} Would you share what you like about the team? I'll keep it short.`],
-    Alumni: [`${hi} fellow ${i.sender.school || 'alum'} here. I'm applying for ${title} at ${i.company}.${proof} Any advice on standing out, or open to a quick chat?`],
+  const open: Record<string, string> = {
+    'Technical Recruiter': `${hey} Saw ${i.company} posted the ${title} role and wanted to reach out.`,
+    'University Recruiter': `${hey} I'm applying for the ${title} role at ${i.company}.`,
+    'Hiring Manager': `${hey} Applying for ${title} on your team. Hope this isn't too out of the blue.`,
+    'Peer on the Team': `${hey} Applying for ${title} at ${i.company} and wanted to ask someone on the team.`,
+    Alumni: `${hey} Fellow ${i.sender.school || 'alum'} here. Applying for ${title} at ${i.company}.`,
   }
-  const variants = byRole[i.roleLabel] ?? byRole['Technical Recruiter']
+  const ask: Record<string, string> = {
+    'Technical Recruiter': 'Any tips or tricks for getting this in front of the right person?',
+    'University Recruiter': 'Any tips or tricks that help early career people stand out?',
+    'Hiring Manager': 'Any tips on what the team actually looks for?',
+    'Peer on the Team': 'Any tips or tricks from the inside, or open to referring me?',
+    Alumni: 'Any tips or tricks for standing out there?',
+  }
 
-  let text = clean(variants[0])
-  if (text.length > LINKEDIN_LIMIT && proof) text = clean(text.replace(proof, ''))
-  if (text.length > LINKEDIN_LIMIT) text = clean(text.replace(title, 'open'))
-  if (text.length > LINKEDIN_LIMIT) text = `${text.slice(0, LINKEDIN_LIMIT - 1).replace(/\s+\S*$/, '')}…`
-  return text
+  // The link always rides along, so copying the note is the whole send. Text shrinks to keep the total at 300.
+  const link = i.link ? `\n${i.link}` : ''
+  const limit = LINKEDIN_LIMIT - link.length
+  if (limit < 24) return (i.link ?? '').slice(0, LINKEDIN_LIMIT)
+  const question = ask[i.roleLabel] ?? ask['Technical Recruiter']
+  let text = clean(`${open[i.roleLabel] ?? open['Technical Recruiter']} ${me}${proof} ${question}`)
+  if (text.length > limit && proof) text = clean(text.replace(proof, ' '))
+  if (text.length > limit && me) text = clean(text.replace(me, ''))
+  if (text.length > limit) text = clean(`${hey} Saw the ${title} role at ${i.company}. ${question}`)
+  if (text.length > limit) text = `${text.slice(0, limit - 1).replace(/\s+\S*$/, '')}…`
+  return text + link
 }
 
 function email(i: MessageInput): Draft {
   const title = shortTitle(i.jobTitle)
-  const hi = i.contactName ? `Hi ${first(i.contactName)},` : 'Hi,'
+  const hi = i.contactName ? `Hey ${first(i.contactName)}!` : 'Hey!'
   const skills = skillPhrase(i.matched)
   const sign = i.sender.name || 'Your name'
 
   const opener: Record<string, string> = {
-    'Technical Recruiter': `I noticed ${i.company} just opened the ${title} role and wanted to reach out directly.`,
-    'University Recruiter': `I'm applying to ${i.company}'s ${title} role and wanted to introduce myself before my application lands in the stack.`,
-    'Hiring Manager': `I'm applying for the ${title} role on your team and wanted to put a face to the application.`,
-    'Peer on the Team': `I'm applying for ${title} at ${i.company} and would love an insider's view of the team.`,
-    Alumni: `I found you through our ${i.sender.school || 'school'} network. I'm applying for ${title} at ${i.company} and would value your perspective.`,
+    'Technical Recruiter': `Saw ${i.company} just posted the ${title} role and wanted to reach out before I vanish into the pile.`,
+    'University Recruiter': `I'm going for ${i.company}'s ${title} role. Figured I'd say hi before the application lands.`,
+    'Hiring Manager': `I'm applying for ${title} on your team. Hope a note like this isn't too out of the blue.`,
+    'Peer on the Team': `I'm applying for ${title} at ${i.company} and wanted to ask someone who actually does the work.`,
+    Alumni: `Found you through our ${i.sender.school || 'school'} network. Small world. I'm applying for ${title} at ${i.company}.`,
   }
   const ask: Record<string, string> = {
-    'Technical Recruiter': 'Would you be open to a 15 minute call, or could you point me to the right recruiter for this team?',
-    'University Recruiter': 'Is there anything you recommend early career candidates do to stand out for this role?',
-    'Hiring Manager': "Would you have 10 minutes in the next week or two? I'd love to hear what the team is focused on.",
-    'Peer on the Team': "Would you be up for a short call? I'd also be grateful if you felt comfortable referring me after we talk.",
-    Alumni: 'Would you be open to a quick call? Any advice on the process would mean a lot.',
+    'Technical Recruiter': 'Any tips or tricks for getting this in front of the right person? Even a pointer would help a ton.',
+    'University Recruiter': 'Any tips or tricks that help early career people stand out for this one?',
+    'Hiring Manager': 'Any tips on what the team actually looks for? Happy to keep it short.',
+    'Peer on the Team': "Any tips or tricks from the inside? And if it seems like a fit, I'd be grateful for a referral.",
+    Alumni: 'Any tips or tricks for standing out there? Would mean a lot.',
   }
+  const me = about(i)
 
   const lines = [
     hi,
@@ -89,20 +105,21 @@ function email(i: MessageInput): Draft {
     opener[i.roleLabel] ?? opener['Technical Recruiter'],
     '',
     [
-      intro(i) + '.',
-      skills ? `The posting leans on ${skills}, which is exactly where I've spent my time.` : '',
+      me,
+      skills ? `The posting leans on ${skills}, which is where I've actually spent my time.` : '',
       i.sender.proof ? `Most recently, ${i.sender.proof.charAt(0).toLowerCase()}${i.sender.proof.slice(1).replace(/\.$/, '')}.` : '',
     ]
       .filter(Boolean)
       .join(' '),
     '',
     ask[i.roleLabel] ?? ask['Technical Recruiter'],
+    ...(i.link ? ['', `Here's the role: ${i.link}`] : []),
     '',
-    'Thank you,',
+    'Thanks!',
     sign,
   ]
   const subject = i.tone === 'direct' ? `${title} at ${i.company}` : `Quick question about the ${title} role`
-  return { subject: clean(subject), body: lines.map((l) => (l ? clean(l) : l)).join('\n') }
+  return { subject: clean(subject), body: lines.map((l) => (l && !l.includes('://') ? clean(l) : l)).join('\n') }
 }
 
 export function draftMessage(i: MessageInput): Draft {

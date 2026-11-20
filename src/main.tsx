@@ -5,6 +5,7 @@ import './index.css'
 import Layout from './components/Layout'
 import Home from './pages/Home'
 import Finder from './pages/Finder'
+import Today from './pages/Today'
 import PipelinePage from './pages/Pipeline'
 import ProfilePage from './pages/Profile'
 import About from './pages/About'
@@ -20,6 +21,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/document" element={<ProductDocument />} />
         <Route element={<Layout />}>
           <Route index element={<Home />} />
+          <Route path="today" element={<Today />} />
           <Route path="find" element={<Finder />} />
           <Route path="pipeline" element={<PipelinePage />} />
           <Route path="profile" element={<ProfilePage />} />
