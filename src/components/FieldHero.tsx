@@ -89,14 +89,15 @@ function Num({ v }: { v: number }) {
   return <>{shown.toLocaleString()}</>
 }
 
-/** One companies-people-know role per company, newest first. */
-function pickKnown(jobs: FieldJob[] | undefined): Shown[] {
+/** One real role per company, newest first. A known spelling is used when we have it. */
+function pickRows(jobs: FieldJob[] | undefined): Shown[] {
   const seen = new Set<string>()
   const out: Shown[] = []
   for (const j of jobs ?? []) {
-    const name = known(j.company)
-    if (!name || seen.has(name)) continue
-    seen.add(name)
+    const name = known(j.company) ?? j.company
+    const key = name.toLowerCase()
+    if (!name || seen.has(key)) continue
+    seen.add(key)
     out.push({ ...j, name })
   }
   return out.slice(0, ROWS)
@@ -252,7 +253,7 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
 
   const field = at === OWN ? { label: query || 'Something else', role: query } : FIELDS[at]
   const data = at === OWN ? own : board?.[at]
-  const jobs = useMemo(() => pickKnown(data?.jobs), [data])
+  const jobs = useMemo(() => pickRows(data?.jobs), [data])
   const go = (role: string) => role.trim().length > 1 && nav(`/today?role=${encodeURIComponent(role.trim())}`)
   const all = (role: string) => role.trim().length > 1 && nav(`/find?role=${encodeURIComponent(role.trim())}`)
 

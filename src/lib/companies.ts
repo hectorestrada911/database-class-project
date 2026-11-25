@@ -107,7 +107,7 @@ const KNOWN: [key: string, name: string, domain: string][] = [
 
 const squash = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
 // What a board may tack on after the company's name and still be that company.
-const TAIL = /^(inc|usa|us|llc|corp|corporation|hq|global|vwtech|labs|operations|operationsllc|entertainment|entertainmentglobal|careers)*$/
+const TAIL = /^(inc|usa|us|llc|corp|corporation|hq|global|vwtech|labs|operations|operationsllc|entertainment|entertainmentglobal|careers|technologies|technology|group|holdings|systems|software|health)*$/
 
 function entry(name: string) {
   const s = squash(name)
