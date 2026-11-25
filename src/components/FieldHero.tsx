@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Loader2, Paperclip, Search } from 'lucide-react'
-import JobRow from './JobRow'
+import JobRow, { CompanyIcon } from './JobRow'
 import { ai, api, ago, place, type FieldJob } from '../lib/api'
 import { KNOWN_KEYS, known } from '../lib/companies'
 import { uploadResume } from '../lib/flow'
 import { catalogLink, jobLink } from '../lib/link'
-import { setLevelPref } from '../lib/plan'
+import { setLevelPref, type LevelPref } from '../lib/plan'
+import { useSession } from '../lib/auth'
+import { LoginForm } from '../pages/Login'
 
 /**
  * The fields the home page offers. `query` is a title search in the same
@@ -33,6 +35,24 @@ export const FIELDS = [
   { id: 'finance', label: 'Finance', role: 'finance', query: 'finance or financial or tax or treasury or payroll or audit or "financial controller"' },
   { id: 'marketing', label: 'Marketing', role: 'marketing', query: 'marketing or brand or communications' },
 ]
+
+const LEVEL_ASK: { id: LevelPref['level']; label: string }[] = [
+  { id: 'intern', label: 'Internship' },
+  { id: 'new_grad', label: 'New grad' },
+  { id: 'mid', label: 'A few years' },
+  { id: 'senior', label: 'Senior' },
+]
+
+const INTENT = 'leadline.intent'
+
+function loadIntent(): { field: string; level: LevelPref['level']; query?: string } | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(INTENT) || 'null')
+    return v && typeof v.field === 'string' && typeof v.level === 'string' ? v : null
+  } catch {
+    return null
+  }
+}
 
 /** The last row of the list: whatever the reader types. */
 const OWN = FIELDS.length
@@ -84,6 +104,74 @@ function pickKnown(jobs: FieldJob[] | undefined): Shown[] {
 
 const big = 'font-serif text-[clamp(2.3rem,4.7vw,3.7rem)] leading-[1.12]'
 
+/** Sample rows for the questions. They are on the page immediately. They are not open jobs. */
+const LARPS: Record<string, { company: string; title: string; place: string; when: string }[]> = {
+  software: [
+    { company: 'OpenAI', title: 'Member of Technical Staff', place: 'San Francisco', when: '2h ago' },
+    { company: 'Stripe', title: 'Software Engineer', place: 'New York', when: '5h ago' },
+    { company: 'Anthropic', title: 'Research Engineer', place: 'San Francisco', when: 'yesterday' },
+    { company: 'Figma', title: 'Product Engineer', place: 'New York', when: '2d ago' },
+    { company: 'Notion', title: 'Full Stack Engineer', place: 'Remote', when: '3d ago' },
+    { company: 'Databricks', title: 'Backend Engineer', place: 'Mountain View', when: '4d ago' },
+  ],
+  python: [
+    { company: 'OpenAI', title: 'Python Engineer', place: 'San Francisco', when: '1h ago' },
+    { company: 'Stripe', title: 'Backend Engineer', place: 'Seattle', when: '4h ago' },
+    { company: 'Databricks', title: 'Data Engineer', place: 'Mountain View', when: 'yesterday' },
+    { company: 'Snowflake', title: 'Software Engineer', place: 'Remote', when: '2d ago' },
+    { company: 'Cloudflare', title: 'Systems Engineer', place: 'Austin', when: '3d ago' },
+    { company: 'Plaid', title: 'Backend Engineer', place: 'New York', when: '4d ago' },
+  ],
+  data: [
+    { company: 'OpenAI', title: 'Research Scientist', place: 'San Francisco', when: '3h ago' },
+    { company: 'Anthropic', title: 'Applied Scientist', place: 'San Francisco', when: '6h ago' },
+    { company: 'Databricks', title: 'Data Scientist', place: 'Mountain View', when: 'yesterday' },
+    { company: 'Snowflake', title: 'Analytics Engineer', place: 'Remote', when: '2d ago' },
+    { company: 'Palantir', title: 'Forward Deployed Engineer', place: 'New York', when: '3d ago' },
+    { company: 'Cohere', title: 'Machine Learning Engineer', place: 'Remote', when: '5d ago' },
+  ],
+  product: [
+    { company: 'Stripe', title: 'Product Manager', place: 'New York', when: '2h ago' },
+    { company: 'Notion', title: 'Product Manager', place: 'San Francisco', when: '5h ago' },
+    { company: 'Figma', title: 'Product Manager, Growth', place: 'New York', when: 'yesterday' },
+    { company: 'Airbnb', title: 'Product Manager', place: 'Remote', when: '2d ago' },
+    { company: 'Ramp', title: 'Product Manager', place: 'New York', when: '3d ago' },
+    { company: 'Discord', title: 'Product Manager', place: 'San Francisco', when: '4d ago' },
+  ],
+  design: [
+    { company: 'Figma', title: 'Product Designer', place: 'New York', when: '1h ago' },
+    { company: 'Airbnb', title: 'Product Designer', place: 'San Francisco', when: '4h ago' },
+    { company: 'Notion', title: 'Brand Designer', place: 'Remote', when: 'yesterday' },
+    { company: 'Spotify', title: 'Visual Designer', place: 'New York', when: '2d ago' },
+    { company: 'Pinterest', title: 'Product Designer', place: 'San Francisco', when: '3d ago' },
+    { company: 'Discord', title: 'UX Designer', place: 'Remote', when: '4d ago' },
+  ],
+  health: [
+    { company: 'Lyra Health', title: 'Clinical Operations', place: 'Remote', when: '2h ago' },
+    { company: 'Color Health', title: 'Product Manager', place: 'San Francisco', when: '6h ago' },
+    { company: 'Abridge', title: 'Research Scientist', place: 'New York', when: 'yesterday' },
+    { company: 'WHOOP', title: 'Software Engineer', place: 'Boston', when: '2d ago' },
+    { company: 'Benchling', title: 'Product Designer', place: 'San Francisco', when: '3d ago' },
+    { company: 'Veeva', title: 'Implementation Consultant', place: 'Remote', when: '5d ago' },
+  ],
+  finance: [
+    { company: 'Stripe', title: 'Software Engineer', place: 'New York', when: '2h ago' },
+    { company: 'Ramp', title: 'Product Manager', place: 'New York', when: '5h ago' },
+    { company: 'Brex', title: 'Software Engineer', place: 'San Francisco', when: 'yesterday' },
+    { company: 'Coinbase', title: 'Backend Engineer', place: 'Remote', when: '2d ago' },
+    { company: 'Robinhood', title: 'Software Engineer', place: 'Menlo Park', when: '3d ago' },
+    { company: 'Plaid', title: 'Backend Engineer', place: 'New York', when: '4d ago' },
+  ],
+  marketing: [
+    { company: 'Spotify', title: 'Brand Designer', place: 'New York', when: '3h ago' },
+    { company: 'Reddit', title: 'Marketing Manager', place: 'Remote', when: '6h ago' },
+    { company: 'Airbnb', title: 'Growth Manager', place: 'San Francisco', when: 'yesterday' },
+    { company: 'Notion', title: 'Content Designer', place: 'New York', when: '2d ago' },
+    { company: 'Figma', title: 'Brand Designer', place: 'San Francisco', when: '3d ago' },
+    { company: 'Discord', title: 'Community Manager', place: 'Remote', when: '4d ago' },
+  ],
+}
+
 /**
  * The top of the home page. A question, and the answers set as a list in
  * large type; the last answer is a line you type yourself. Beside it, the
@@ -94,15 +182,30 @@ const big = 'font-serif text-[clamp(2.3rem,4.7vw,3.7rem)] leading-[1.12]'
 export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: number) => void; paused?: boolean }) {
   const nav = useNavigate()
   const [board, setBoard] = useState<Board | null>(null)
-  const [at, setAt] = useState(0)
+  const [at, setAt] = useState(() => {
+    const saved = loadIntent()
+    if (saved?.field === 'own') return OWN
+    const i = FIELDS.findIndex((f) => f.id === saved?.field)
+    return i < 0 ? 0 : i
+  })
   const [pointed, setPointed] = useState(still)
-  const [text, setText] = useState('')
+  const [text, setText] = useState(() => loadIntent()?.query || '')
   const [q, setQ] = useState('')
   const [own, setOwn] = useState<Board[number] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const file = useRef<HTMLInputElement>(null)
   const typing = useRef(0)
+  const { session, ready: authReady } = useSession()
+  const [step, setStep] = useState<'field' | 'level' | 'login' | 'board' | 'wait'>(() => (loadIntent() ? 'wait' : 'field'))
+  const [chosen, setChosen] = useState<string>(() => loadIntent()?.field || 'software')
+  const [picked, setPicked] = useState<LevelPref['level'] | null>(() => loadIntent()?.level ?? null)
+  const [levelAt, setLevelAt] = useState(0)
+
+  useEffect(() => {
+    if (!authReady || step !== 'wait') return
+    setStep(session ? 'board' : 'login')
+  }, [authReady, session, step])
 
   // Holds still while someone points at it, types into it, or has a job open.
   const held = pointed || paused || at === OWN
@@ -125,10 +228,10 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
   }, [])
 
   useEffect(() => {
-    if (held || !board?.length) return
+    if (step !== 'board' || held || !board?.length) return
     const t = setTimeout(() => setAt((x) => (x + 1) % FIELDS.length), WAIT)
     return () => clearTimeout(t)
-  }, [at, held, board])
+  }, [step, at, held, board])
 
   // The typed line searches as it is typed.
   const query = text.trim()
@@ -186,11 +289,29 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
   }
 
   const loading = at === OWN ? query.length >= 2 && !own : !board
+  const headline =
+    step === 'field' ? 'What do you want to do?' : step === 'level' ? 'How far along are you?' : step === 'login' ? 'Sign in to see them.' : 'Reach the right person.'
+  const ask = step !== 'board'
+
+  function pickField(f: (typeof FIELDS)[number], i: number) {
+    setChosen(f.id)
+    setAt(i)
+    setStep('level')
+  }
+
+  function pickLevel(level: LevelPref['level']) {
+    const custom = at === OWN && query.length >= 2
+    const field = FIELDS.find((f) => f.id === chosen) ?? FIELDS[at] ?? FIELDS[0]
+    setPicked(level)
+    setLevelPref({ level, remote: false })
+    localStorage.setItem(INTENT, JSON.stringify({ field: custom ? 'own' : field.id, level, query: custom ? query : '' }))
+    setStep(session ? 'board' : 'login')
+  }
 
   return (
     <section className="mx-auto max-w-6xl px-6 pt-12 sm:pt-16" onMouseEnter={() => setPointed(true)} onMouseLeave={() => setPointed(still)}>
-      <h1 className="font-serif text-[clamp(2.7rem,7.3vw,5.75rem)] leading-[1.02]">
-        {'Reach the right person.'.split(' ').map((w, n) => (
+      <h1 key={headline} className="font-serif text-[clamp(2.7rem,7.3vw,5.75rem)] leading-[1.02]">
+        {headline.split(' ').map((w, n) => (
           <span key={n}>
             <span className="word">
               <span style={{ '--i': n } as CSSProperties}>{w}</span>
@@ -198,8 +319,17 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
           </span>
         ))}
       </h1>
-      <p className="mt-5 max-w-md text-[17px] leading-relaxed text-ink-soft">Every job comes with who to message, and what to say.</p>
+      <p className="mt-5 max-w-md text-[17px] leading-relaxed text-ink-soft">
+        {step === 'field'
+          ? "We'll find the jobs, and the recruiter to message."
+          : step === 'level'
+            ? 'The note goes to the person who hires at your level.'
+            : step === 'login'
+              ? 'The jobs, the recruiter, and the note stay with you.'
+              : 'Every job comes with who to message, and what to say.'}
+      </p>
 
+      {!ask && (
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -221,19 +351,53 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
           {busy && jobLink(q) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowRight className="h-3.5 w-3.5" />} {jobLink(q) ? 'Open' : 'Search'}
         </button>
       </form>
+      )}
 
       <div className="mt-9 grid grid-cols-1 items-start gap-x-10 gap-y-10 sm:mt-12 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_33rem] lg:gap-x-16">
         <div className="min-w-0">
           <ul>
-            {FIELDS.map((f, i) => {
+            {step === 'login' ? (
+              <>
+                <li className="line" style={{ '--i': 3 } as CSSProperties}>
+                  <p className={`${big} text-ink`}>{at === OWN ? query || 'Your search' : (FIELDS.find((f) => f.id === chosen)?.label ?? field.label)}</p>
+                </li>
+                <li className="line" style={{ '--i': 4 } as CSSProperties}>
+                  <p className={`${big} text-ink`}>{LEVEL_ASK.find((l) => l.id === picked)?.label}</p>
+                </li>
+              </>
+            ) : step === 'level' ? (
+              LEVEL_ASK.map((l, i) => (
+                  <li key={l.id} className="line" style={{ '--i': i + 3 } as CSSProperties}>
+                    <button
+                      onMouseEnter={() => canHover && setLevelAt(i)}
+                      onFocus={() => setLevelAt(i)}
+                      onClick={() => pickLevel(l.id)}
+                      className={`${big} group flex items-center text-left outline-none`}
+                    >
+                      <span className="field" data-on={i === levelAt}>
+                        {l.label}
+                        <span aria-hidden className="field-fill">
+                          {l.label}
+                        </span>
+                      </span>
+                      <ArrowRight className={`ml-[0.3em] h-[0.5em] w-[0.5em] shrink-0 text-ink transition duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${i === levelAt ? 'translate-x-0 opacity-100' : '-translate-x-[0.4em] opacity-0'}`} />
+                    </button>
+                  </li>
+                ))
+            ) : FIELDS.map((f, i) => {
               const on = i === at
               return (
                 <li key={f.id} className="line" style={{ '--i': i + 3 } as CSSProperties}>
                   <button
-                    onMouseEnter={() => canHover && setAt(i)}
+                    onMouseEnter={() => canHover && (step === 'board' || step === 'field') && setAt(i)}
                     onFocus={() => setAt(i)}
-                    onClick={() => (canHover || on ? go(f.role) : setAt(i))}
-                    aria-current={on}
+                    onClick={() => {
+                      if (step === 'field') return pickField(f, i)
+                      if (step !== 'board') return
+                      if (canHover || on) go(f.role)
+                      else setAt(i)
+                    }}
+                    aria-current={on ? 'true' : undefined}
                     className={`${big} group flex items-center text-left outline-none`}
                   >
                     <span className="field" data-on={on}>
@@ -248,10 +412,17 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
                 </li>
               )
             })}
-            <li className="line" style={{ '--i': OWN + 3 } as CSSProperties}>
+            {step !== 'level' && step !== 'login' && <li className="line" style={{ '--i': OWN + 3 } as CSSProperties}>
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
+                  if (step === 'field') {
+                    if (query.length < 2) return
+                    setChosen('own')
+                    setAt(OWN)
+                    setStep('level')
+                    return
+                  }
                   submit(query)
                 }}
               >
@@ -270,20 +441,60 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
                   className={`${big} w-full bg-transparent caret-sage outline-none transition-colors duration-300 placeholder:text-[#3f3f46] hover:placeholder:text-[#5b5b63] ${at === OWN ? 'text-ink' : 'text-[#3f3f46]'}`}
                 />
               </form>
-            </li>
+            </li>}
           </ul>
 
-          <p className="rise rise-3 mt-6 text-[15px] text-muted">
+          {step === 'login' && (
+            <button onClick={() => setStep('field')} className="rise rise-3 mt-6 text-[15px] text-ink-soft underline decoration-line underline-offset-[5px] hover:text-ink">
+              Change
+            </button>
+          )}
+          {step === 'board' && <p className="rise rise-3 mt-6 text-[15px] text-muted">
             <button onClick={() => file.current?.click()} disabled={busy} className="inline-flex items-center gap-2 text-ink-soft transition hover:text-ink">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
               <span className="underline decoration-line decoration-1 underline-offset-[5px]">{busy ? 'Reading your resume' : 'Or attach your resume'}</span>
             </button>
             <input ref={file} type="file" accept=".pdf,.txt,.md" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
             {error && <span className="ml-3 text-red-400">{error}</span>}
-          </p>
+          </p>}
         </div>
 
         <div className="rise rise-2 min-w-0 md:pt-3">
+          {ask ? (
+            <div className="md:pt-6">
+              {step === 'login' ? (
+                <LoginForm bare onDone={() => setStep('board')} />
+              ) : (
+                <>
+                  <p className="font-serif text-[clamp(2rem,4vw,3.25rem)] leading-[1.08]">
+                    {step === 'level' ? 'So it reaches the right person.' : "We'll find the recruiter."}
+                  </p>
+                  <p className="mt-4 max-w-md text-[17px] leading-relaxed text-ink-soft">
+                    {step === 'level'
+                      ? 'A new grad should not write the recruiter who hires seniors.'
+                      : 'You pick the work. We put a real person next to the job, and write the note you send.'}
+                  </p>
+                  <ul key={step === 'level' ? chosen : at} aria-hidden className="jobs mt-8 divide-y divide-line border-t border-line">
+                    {(LARPS[(step === 'level' ? chosen : FIELDS[at]?.id) || 'software'] ?? LARPS.software).map((row, n) => (
+                      <li key={row.company} className="row-in" style={{ '--i': n } as CSSProperties}>
+                        <div className="job flex w-full items-center gap-4 py-3.5">
+                          <CompanyIcon name={row.company} className="h-11 w-11 rounded-xl" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[17px] font-medium leading-snug text-ink">{row.title}</span>
+                            <span className="block truncate text-sm text-ink-soft">
+                              {row.company} · {row.place}
+                            </span>
+                          </span>
+                          <span className={`shrink-0 text-sm tabular-nums ${/ago/.test(row.when) && !/d ago/.test(row.when) ? 'text-sage' : 'text-muted'}`}>{row.when}</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          ) : (
+          <>
           <p className="flex h-8 items-baseline gap-2 text-[15px] tabular-nums text-muted">
             <span key={at === OWN ? 'own' : field.label} className="row-in truncate font-medium capitalize text-ink">
               {field.label}
@@ -337,6 +548,8 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
               </ul>
             )}
           </div>
+          </>
+          )}
         </div>
       </div>
     </section>

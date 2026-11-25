@@ -5,7 +5,7 @@ import { btn, input } from '../components/ui'
 import { signIn, signUp, useSession } from '../lib/auth'
 
 /** Email and password. Supabase hashes the password. We never store it. */
-export function LoginForm({ onDone }: { onDone?: () => void }) {
+export function LoginForm({ onDone, bare = false }: { onDone?: () => void; bare?: boolean }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [create, setCreate] = useState(false)
@@ -32,10 +32,14 @@ export function LoginForm({ onDone }: { onDone?: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto w-full max-w-sm">
-      <h1 className="font-serif text-4xl leading-tight">{create ? 'Create an account.' : 'Sign in.'}</h1>
-      <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">Your notes, resume, and profile stay with this login.</p>
-      <label className="mt-8 block text-sm text-ink-soft">
+    <form onSubmit={submit} className={`${bare ? '' : 'mx-auto'} w-full max-w-sm`}>
+      {!bare && (
+        <>
+          <h1 className="font-serif text-4xl leading-tight">{create ? 'Create an account.' : 'Sign in.'}</h1>
+          <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">Your notes, resume, and profile stay with this login.</p>
+        </>
+      )}
+      <label className={`${bare ? 'mt-0' : 'mt-8'} block text-sm text-ink-soft`}>
         Email
         <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={`${input} mt-1.5`} />
       </label>
