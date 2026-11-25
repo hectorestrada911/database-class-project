@@ -4,9 +4,11 @@ import { resetWorkspace, supabase } from './api'
 
 let session: Session | null = null
 let ready = false
+let snapshot: { session: Session | null; ready: boolean } = { session, ready }
 const listeners = new Set<() => void>()
 
 function emit() {
+  snapshot = { session, ready }
   listeners.forEach((l) => l())
 }
 
@@ -29,8 +31,8 @@ export function useSession(): { session: Session | null; ready: boolean } {
       listeners.add(cb)
       return () => listeners.delete(cb)
     },
-    () => ({ session, ready }),
-    () => ({ session: null, ready: false }),
+    () => snapshot,
+    () => snapshot,
   )
 }
 
