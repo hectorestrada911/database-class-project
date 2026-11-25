@@ -6,12 +6,12 @@ import JobRow from '../components/JobRow'
 import { LevelQuestion, Narrowing } from '../components/Narrowing'
 import { btn } from '../components/ui'
 import { brand } from '../lib/companies'
-import { LEVELS, ago, api, place, type JobDetail, type JobResult, type Level, type Profile } from '../lib/api'
+import { AGES, LEVELS, ago, ai, api, place, type JobResult, type Level, type MessageStats, type Profile } from '../lib/api'
 import { uploadResume } from '../lib/flow'
 import { isPro, levelPref, openPaywall, setLevelPref, setSearchContext, usePlan, type LevelPref } from '../lib/plan'
-import { DAILY, loadToday, pickToday, storedToday, type TodayState } from '../lib/today'
+import { IMPORTANT_QUERY, PICK_VERSION, dayKey, loadToday, nudgeHidden, pickToday, snoozeNudge, storedToday, type TodayState } from '../lib/today'
+import { asRow, catalogLink, jobLink } from '../lib/link'
 
-const NUMBER = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 const dateLabel = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 
 /** A resume drop target that is also a button, so it works by tap, click or drag. */
@@ -61,11 +61,18 @@ export default function Today() {
   const [error, setError] = useState('')
   const [asking, setAsking] = useState<{ role: string; resumeId: number | null } | null>(null)
   const [narrow, setNarrow] = useState<{ role: string; level: Level; remote: boolean; final: number | null } | null>(null)
-  const [details, setDetails] = useState<Record<number, JobDetail>>({})
+  const [doneIds, setDoneIds] = useState<Set<number>>(new Set())
   const [panel, setPanel] = useState<JobResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [role, setRole] = useState('')
+  const [maxAge, setMaxAge] = useState(180)
+  const [where, setWhere] = useState('')
+  const windowRef = useRef({ maxAge: 180, location: '' })
   const [uploading, setUploading] = useState(false)
+  const [web, setWeb] = useState(false)
+  const [stats, setStats] = useState<MessageStats | null>(null)
+  const [snoozed, setSnoozed] = useState<number[]>([])
+  const webFor = useRef('')
   const [openCount, setOpenCount] = useState(0)
   const pending = useRef<TodayState | null>(null)
   const started = useRef(false)
@@ -79,7 +86,8 @@ export default function Today() {
       setPhase('narrow')
     } else setBusy(true)
     try {
-      const s = await pickToday({ role: r, level: pref.level, remote: pref.remote, resumeId, pro: isPro() })
+      const w = windowRef.current
+      const s = await pickToday({ role: r, level: pref.level, remote: pref.remote, resumeId, pro: isPro(), maxAge: w.maxAge, location: w.location })
       if (animate) {
         pending.current = s
         setNarrow((n) => (n ? { ...n, final: s.picks.length } : n))
@@ -105,7 +113,29 @@ export default function Today() {
 
   /** Ask the one question if we never have, then pick. */
   const start = useCallback(
-    (r: string, resumeId: number | null) => {
+    async (r: string, resumeId: number | null) => {
+      const list = catalogLink(r)
+      if (list) {
+        const pref: LevelPref = { level: list.level === 'intern' ? 'intern' : 'new_grad', remote: levelPref()?.remote ?? false }
+        setLevelPref(pref)
+        setRole(list.role)
+        build(list.role, pref, resumeId)
+        return
+      }
+      const link = jobLink(r)
+      if (link) {
+        setBusy(true)
+        setError('')
+        try {
+          setPanel(asRow(await ai.importJob(link)))
+          setRole('')
+        } catch (e) {
+          setError((e as Error).message)
+        } finally {
+          setBusy(false)
+        }
+        return
+      }
       if (r.trim().length < 2) return
       const pref = levelPref()
       if (!pref) {
@@ -115,6 +145,30 @@ export default function Today() {
     },
     [build],
   )
+
+  useEffect(() => {
+    const id = Number(params.get('open'))
+    if (!id) return
+    let live = true
+    api
+      .job(id)
+      .then((d) => {
+        if (!live) return
+        setPanel(asRow(d.job))
+        setParams(
+          (p) => {
+            const n = new URLSearchParams(p)
+            n.delete('open')
+            return n
+          },
+          { replace: true },
+        )
+      })
+      .catch((e) => live && setError((e as Error).message))
+    return () => {
+      live = false
+    }
+  }, [params, setParams])
 
   useEffect(() => {
     if (started.current) return
@@ -137,10 +191,16 @@ export default function Today() {
           setState(today)
           setPhase('ready')
         } else {
-          // A new day: same role as yesterday, ten new jobs.
           const prev = storedToday()
           const pref = levelPref()
-          if (prev?.role && pref) build(prev.role, pref, resumeId)
+          // A saved narrow search stays narrow. A new picker starts from every important software role.
+          if (pref && (!prev || prev.pickVersion !== PICK_VERSION)) {
+            windowRef.current = { maxAge: 180, location: '' }
+            setMaxAge(180)
+            setWhere('')
+            setRole('')
+            build(IMPORTANT_QUERY, pref, resumeId)
+          } else if (prev?.role && pref) build(prev.role, pref, resumeId)
           else setPhase('setup')
         }
       })
@@ -150,17 +210,48 @@ export default function Today() {
       })
   }, [params, setParams, start, build])
 
-  // Who to message at each of the ten, and whether you already have.
+  useEffect(() => {
+    if (phase !== 'ready') return
+    api.messageStats().then(setStats).catch(() => {})
+  }, [phase, panel])
+
+  // One web search per role and level each day. The list is already on screen; new postings join it when the search finishes.
+  useEffect(() => {
+    if (phase !== 'ready' || !state || state.role === IMPORTANT_QUERY) return
+    const id = `${state.role}|${state.level}`
+    const stamp = `leadline.web.${dayKey()}.${id}`
+    if (webFor.current === id || localStorage.getItem(stamp)) return
+    webFor.current = id
+    const snapshot = state
+    setWeb(true)
+    ai.discover(snapshot.role, snapshot.level)
+      .then(async () => {
+        localStorage.setItem(stamp, '1')
+        const next = await pickToday({ role: snapshot.role, level: snapshot.level, remote: snapshot.remote, resumeId: snapshot.resumeId, pro: isPro(), maxAge: snapshot.maxAge, location: snapshot.location })
+        setState(next)
+      })
+      .catch((e) => {
+        webFor.current = ''
+        const m = (e as Error).message
+        setError(/credit|quota|billing/i.test(m) ? 'The web search needs credits on this key. The jobs already here stay.' : m)
+      })
+      .finally(() => setWeb(false))
+  }, [phase, state])
+
+  // Who to message at each job, and whether you already have.
   useEffect(() => {
     if (!state) return
-    setRole(state.role)
-    setSearchContext({ role: state.role, jobs: state.matched, fresh: state.held })
-    for (const p of state.picks)
-      api
-        .job(p.job_id)
-        .then((d) => setDetails((m) => ({ ...m, [p.job_id]: d })))
-        .catch(() => {})
+    setRole(state.role === IMPORTANT_QUERY ? '' : state.role)
+    setSearchContext({ role: state.role === IMPORTANT_QUERY ? 'software' : state.role, jobs: state.matched, fresh: state.held })
   }, [state])
+
+  useEffect(() => {
+    if (phase !== 'ready') return
+    api
+      .pipeline()
+      .then((p) => setDoneIds(new Set(p.jobs.filter((j) => j.messages > 0).map((j) => j.job_id))))
+      .catch(() => {})
+  }, [phase, panel])
 
   // Going Pro mid-day puts today's postings into today's ten.
   useEffect(() => {
@@ -190,17 +281,11 @@ export default function Today() {
   }
 
   function closePanel() {
-    const id = panel?.job_id
     setPanel(null)
-    if (id)
-      api
-        .job(id)
-        .then((d) => setDetails((m) => ({ ...m, [id]: d })))
-        .catch(() => {})
   }
 
   const picks = state?.picks ?? []
-  const isDone = (id: number) => !!details[id]?.messages.some((m) => m.status !== 'draft')
+  const isDone = (id: number) => doneIds.has(id)
   const doneCount = picks.filter((p) => isDone(p.job_id)).length
   const allDone = picks.length > 0 && doneCount === picks.length
   const resumeId = profile?.resume?.resume_id ?? null
@@ -212,6 +297,7 @@ export default function Today() {
         <div className="skeleton mt-8 h-16 rounded-2xl" />
         <div className="skeleton h-16 rounded-2xl" />
         <div className="skeleton h-16 rounded-2xl" />
+        {panel && <JobPanel jobId={panel.job_id} matched={panel.matched} profile={profile} onClose={closePanel} />}
       </div>
     )
 
@@ -250,30 +336,40 @@ export default function Today() {
             }}
             className="flex h-14 items-center gap-2 rounded-xl border border-line bg-paper pl-5 pr-2 transition focus-within:border-ink/30 focus-within:ring-4 focus-within:ring-ink/5"
           >
-            <input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Type a job, like software engineer" aria-label="Job title" className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted" />
-            <button type="submit" disabled={role.trim().length < 2} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-ink px-4 text-sm font-medium text-cream transition hover:bg-ink/85 disabled:opacity-40">
-              Get my ten <ArrowRight className="h-3.5 w-3.5" />
+            <input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Type a job, or paste its link" aria-label="Job title or link" className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted" />
+            <button type="submit" disabled={busy || role.trim().length < 2} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-ink px-4 text-sm font-medium text-cream transition hover:bg-ink/85 disabled:opacity-40">
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowRight className="h-3.5 w-3.5" />} {jobLink(role) ? 'Open' : 'Get my ten'}
             </button>
           </form>
           {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
         </div>
+        {panel && <JobPanel jobId={panel.job_id} score={state?.usedResume ? panel.score : undefined} matched={panel.matched} profile={profile} onClose={closePanel} />}
       </div>
     )
 
-  /** A filter changed: same job title, a new ten, without leaving the page. */
-  function refine(next: LevelPref) {
+  /** A filter changed: same job title, a new list, without leaving the page. */
+  function refine(next: LevelPref, window?: { maxAge?: number; location?: string }) {
     if (!state) return
     setLevelPref(next)
+    const w = { maxAge: window?.maxAge ?? maxAge, location: window?.location ?? where }
+    windowRef.current = w
+    setMaxAge(w.maxAge)
+    setWhere(w.location)
     build(role.trim() || state.role, next, resumeId, false)
   }
   const current: LevelPref = { level: state.level === 'junior' || state.level === 'staff' ? 'any' : state.level, remote: state.remote }
+  const ageLabel = AGES.find((a) => a.d === (state.maxAge || 180))?.label ?? '6 months'
+  const levelLabel = LEVELS.find((l) => l.id === current.level)?.label ?? 'Any level'
 
   return (
     <div className="mx-auto max-w-3xl px-6 pb-10 pt-14 sm:pt-16">
       <p className="rise text-sm text-muted">{dateLabel()}</p>
       <h1 className="rise mt-2 font-serif text-5xl leading-[1.02] sm:text-6xl">
-        {picks.length === 0 ? 'Nothing new today.' : allDone ? `All ${NUMBER[picks.length] ?? picks.length}. See you tomorrow.` : `Your ${NUMBER[picks.length] ?? picks.length} for today.`}
+        {picks.length === 0 ? 'Nothing matches.' : allDone ? `All ${picks.length}. See you tomorrow.` : `${picks.length} ${picks.length === 1 ? 'role' : 'roles'}.`}
       </h1>
+      <p className="rise rise-1 mt-3 text-[17px] text-ink-soft">
+        {state.role === IMPORTANT_QUERY ? 'Software, backend, frontend, and forward deployed' : state.role}. {levelLabel}. {ageLabel === 'Today' ? 'Posted today' : ageLabel === '6 months' ? 'Last 6 months' : `Last ${ageLabel}`}. {state.location || 'Anywhere in the US'}.
+      </p>
 
       {/* search */}
       <form
@@ -287,13 +383,13 @@ export default function Today() {
         <input
           value={role}
           onChange={(e) => setRole(e.target.value)}
-          placeholder="Type or paste any job title"
-          aria-label="Job title"
+          placeholder={role ? 'Type a title, or paste a job link' : 'All important roles'}
+          aria-label="Job title or link"
           enterKeyHint="search"
           className="min-w-0 flex-1 bg-transparent text-[17px] text-ink outline-none placeholder:text-muted"
         />
-        <button type="submit" disabled={role.trim().length < 2 || role.trim().toLowerCase() === state.role.toLowerCase()} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-ink px-4 text-sm font-medium text-cream transition hover:bg-ink/85 disabled:opacity-0">
-          Search <ArrowRight className="h-3.5 w-3.5" />
+        <button type="submit" disabled={busy || (!jobLink(role) && (role.trim().length < 2 || role.trim().toLowerCase() === state.role.toLowerCase()))} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-ink px-4 text-sm font-medium text-cream transition hover:bg-ink/85 disabled:opacity-0">
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowRight className="h-3.5 w-3.5" />} {jobLink(role) ? 'Open' : 'Search'}
         </button>
       </form>
 
@@ -307,6 +403,24 @@ export default function Today() {
         <button onClick={() => refine({ ...current, remote: !current.remote })} aria-pressed={current.remote} className={pill(current.remote)}>
           Remote
         </button>
+        {AGES.map((a) => (
+          <button key={a.d} onClick={() => refine(current, { maxAge: a.d })} aria-pressed={(state.maxAge || 180) === a.d} className={pill((state.maxAge || 180) === a.d)}>
+            {a.label}
+          </button>
+        ))}
+        <input
+          value={where}
+          onChange={(e) => setWhere(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              refine(current, { location: where })
+            }
+          }}
+          placeholder="City"
+          aria-label="City"
+          className="h-9 w-28 rounded-full border border-line bg-transparent px-3.5 text-sm text-ink outline-none placeholder:text-muted focus:border-ink/40"
+        />
         <label className="ml-auto inline-flex h-9 max-w-full cursor-pointer items-center gap-2 text-sm text-ink-soft transition hover:text-ink">
           {uploading ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Paperclip className="h-4 w-4 shrink-0" />}
           <span className="max-w-28 truncate">{uploading ? 'Reading your resume' : profile?.resume ? profile.resume.file_name : 'Add my resume'}</span>
@@ -316,7 +430,45 @@ export default function Today() {
 
       {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
 
-      {picks.length === 0 && <p className="mt-10 text-[17px] leading-relaxed text-ink-soft">No {state.role} jobs fit right now. Try a wider title or another level.</p>}
+      {(stats?.waiting ?? [])
+        .filter((w) => !snoozed.includes(w.message_id) && !nudgeHidden(w.message_id))
+        .map((w) => {
+          const days = Math.max(1, Math.round((Date.now() - new Date(w.sent_at).getTime()) / 864e5))
+          const who = w.name?.split(/\s+/)[0] || 'Someone'
+          return (
+            <div key={w.message_id} className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-5 text-[15px]">
+              <p className="min-w-0 flex-1 text-ink-soft">
+                <span className="text-ink">{who}</span> at {w.company}. {w.kind ? `${w.kind}, ` : ''}
+                {days} {days === 1 ? 'day' : 'days'}.
+              </p>
+              <button
+                onClick={() =>
+                  api.setMessageStatus(w.message_id, 'replied').then(() => api.messageStats().then(setStats).catch(() => {}))
+                }
+                className="font-medium text-sage"
+              >
+                They replied
+              </button>
+              <button
+                onClick={() => {
+                  snoozeNudge(w.message_id)
+                  setSnoozed((ids) => [...ids, w.message_id])
+                }}
+                className="text-muted"
+              >
+                Not yet
+              </button>
+            </div>
+          )
+        })}
+
+      {picks.length === 0 && (
+        <p className="mt-10 text-[17px] leading-relaxed text-ink-soft">
+          No {current.remote ? 'remote ' : ''}
+          {state.role === IMPORTANT_QUERY ? 'software' : state.role} roles {state.location ? `in ${state.location} ` : ''}
+          {ageLabel === 'Today' ? 'were posted today' : ageLabel === '6 months' ? 'are in the last 6 months' : `are in the last ${ageLabel}`}. Turn off a filter to see the rest.
+        </p>
+      )}
 
       {picks.length > 0 && (
         <div className="rise rise-2 mt-10 flex items-center gap-4">
@@ -376,14 +528,8 @@ export default function Today() {
         </button>
       )}
 
-      {picks.length > 0 && (
-        <p className="mt-5 text-sm text-muted">
-          {picks.length < DAILY ? `Only ${picks.length} fit today. ` : 'Want more than ten? '}
-          <Link to={`/find?role=${encodeURIComponent(state.role)}`} className="text-ink-soft underline decoration-1 underline-offset-4 hover:text-ink">
-            {picks.length < DAILY ? 'Search a wider title' : state.matched >= 100 ? 'See every match' : `See all ${state.matched}`}
-          </Link>
-        </p>
-      )}
+      {web && <p className="mt-5 text-sm text-muted">Searching the web for more.</p>}
+      {!web && picks.length >= 3000 && <p className="mt-5 text-sm text-muted">The first 3,000. A tighter title shows the rest.</p>}
 
       {panel && <JobPanel jobId={panel.job_id} score={state.usedResume ? panel.score : undefined} matched={panel.matched} profile={profile} onClose={closePanel} />}
     </div>

@@ -22,22 +22,36 @@ const LEVEL_WORDS = {
 const INSTRUCTIONS = `You find real, currently open job postings on the public web.
 Rules:
 - Only postings located in the United States or US remote.
-- Only postings published in the last 7 days. If you cannot tell the date, skip it unless the page clearly says it is new.
+- Only postings published in the last 30 days. If you cannot tell the date, skip it unless the page clearly says it is new.
 - The url must be the posting itself on the employer's careers site or its applicant tracking system (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, iCIMS, Jobvite). No aggregators like LinkedIn, Indeed, Glassdoor, ZipRecruiter, Built In, Wellfound.
 - Never invent a posting, company or url. Fewer real results beat more guessed ones.
 Reply with JSON only, no prose:
-{"jobs":[{"title":"","company":"","location":"","remote":false,"url":"","posted_date":"YYYY-MM-DD or null","summary":"two sentences on what the role does","skills":["up to 8 key skills"]}]}`;
+{"jobs":[{"title":"","company":"","location":"","remote":false,"url":"","posted_date":"YYYY-MM-DD or null","summary":"one sentence","skills":["up to 4"]}]}`;
 
 const BLOCKED_HOSTS = /linkedin\.com|indeed\.com|glassdoor\.|ziprecruiter\.|builtin\.com|wellfound\.com|simplyhired\.|monster\.com|dice\.com/i;
 
+const CLOSED = /job (is )?no longer (available|open)|position has been filled|this job has expired|page not found/;
+
+/** The first slice of the page is enough to tell a dead posting from a live one. */
 async function stillOpen(url) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 9000);
+  const timer = setTimeout(() => ctrl.abort(), 4000);
   try {
     const res = await fetch(url, { redirect: "follow", signal: ctrl.signal, headers: { "user-agent": "Mozilla/5.0 leadline-verify" } });
     if (!res.ok) return false;
-    const text = (await res.text()).slice(0, 200000).toLowerCase();
-    return !/(job (is )?no longer (available|open)|position has been filled|this job has expired|page not found)/.test(text);
+    const reader = res.body?.getReader();
+    if (!reader) return true;
+    const chunks = [];
+    let size = 0;
+    while (size < 24000) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      chunks.push(value);
+      size += value.byteLength;
+    }
+    reader.cancel().catch(() => {});
+    const text = new TextDecoder().decode(await new Blob(chunks).arrayBuffer()).toLowerCase();
+    return !CLOSED.test(text);
   } catch {
     return false;
   } finally {
@@ -47,24 +61,31 @@ async function stillOpen(url) {
 
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "unknown";
 
+const recent = new Map();
+const FRESH_MS = 10 * 60 * 1000;
+
 export async function discover({ role, level = "any" }) {
   const r = String(role || "").trim().slice(0, 80);
   if (r.length < 2) throw Object.assign(new Error("role is required"), { status: 400 });
 
+  const key = `${r.toLowerCase()}|${level}`;
+  const hit = recent.get(key);
+  if (hit && Date.now() - hit.at < FRESH_MS) return hit.value;
+
   const text = await respond({
     instructions: INSTRUCTIONS,
-    input: `Find up to 12 ${LEVEL_WORDS[level] || ""} "${r}" job postings in the United States published in the last 7 days. Today is ${new Date().toISOString().slice(0, 10)}.`,
+    input: `Find up to 20 ${LEVEL_WORDS[level] || ""} "${r}" job postings in the United States published in the last 30 days. Stop when you have 20 real ones. Today is ${new Date().toISOString().slice(0, 10)}.`,
     webSearch: true
   });
   const found = (parseJSON(text).jobs || []).filter(
     (j) => j && j.title && j.company && /^https:\/\//.test(j.url || "") && !BLOCKED_HOSTS.test(j.url)
   );
 
-  const weekAgo = Date.now() - 8 * 86400000;
+  const monthAgo = Date.now() - 31 * 86400000;
   const checked = await Promise.all(found.map(async (j) => ((await stillOpen(j.url)) ? j : null)));
   const verified = checked.filter(Boolean).filter((j) => {
     const t = Date.parse(j.posted_date || "");
-    return Number.isNaN(t) || t > weekAgo;
+    return Number.isNaN(t) || t > monthAgo;
   });
 
   const byCompany = new Map();
@@ -84,10 +105,11 @@ export async function discover({ role, level = "any" }) {
     byCompany.set(j.company.trim(), list);
   }
 
-  let inserted = 0;
-  for (const [company, jobs] of byCompany) {
-    const [{ r: out }] = await db().begin((tx) => tx`select ingest_board('web', ${slug(company)}, ${company}, ${tx.json(jobs)}, false) as r`);
-    inserted += out.inserted;
-  }
-  return { suggested: found.length, verified: verified.length, inserted, companies: byCompany.size };
+  const saved = await Promise.all(
+    [...byCompany].map(([company, jobs]) => db().begin((tx) => tx`select ingest_board('web', ${slug(company)}, ${company}, ${tx.json(jobs)}, false) as r`))
+  );
+  const inserted = saved.reduce((n, [{ r: out }]) => n + out.inserted, 0);
+  const value = { suggested: found.length, verified: verified.length, inserted, companies: byCompany.size };
+  recent.set(key, { at: Date.now(), value });
+  return value;
 }

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, MessageCircle } from 'lucide-react'
 import JobPanel from '../components/JobPanel'
 import { Empty, PageHeader, btn } from '../components/ui'
-import { STAGES, ago, api, type Pipeline, type Profile, type Stage } from '../lib/api'
+import { STAGES, ago, api, type MessageStats, type Pipeline, type Profile, type Stage } from '../lib/api'
 
 const STAGE_DOT: Record<Stage, string> = {
   saved: 'bg-muted',
@@ -18,11 +18,13 @@ export default function PipelinePage() {
   const [p, setP] = useState<Pipeline | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [open, setOpen] = useState<number | null>(null)
+  const [ratios, setRatios] = useState<MessageStats | null>(null)
   const load = () => api.pipeline().then(setP)
 
   useEffect(() => {
     load()
     api.profile().then(setProfile)
+    api.messageStats().then(setRatios).catch(() => {})
   }, [])
 
   async function move(jobId: number, stage: Stage) {
@@ -53,6 +55,24 @@ export default function PipelinePage() {
           </div>
         ))}
       </div>
+
+      {(ratios?.kinds ?? []).some((k) => k.sent > 0) && (
+        <div className="mt-8 max-w-xl">
+          <p className="text-sm text-muted">Which note gets replies</p>
+          <ul className="mt-3 divide-y divide-line border-y border-line">
+            {ratios!.kinds
+              .filter((k) => k.sent > 0)
+              .map((k) => (
+                <li key={k.kind} className="flex items-baseline justify-between gap-4 py-3 text-[15px]">
+                  <span>{k.kind}</span>
+                  <span className="tabular-nums text-ink-soft">
+                    {k.replied} of {k.sent} replied · {Math.round((100 * k.replied) / k.sent)}%
+                  </span>
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
 
       {p && p.jobs.length === 0 ? (
         <div className="mt-10">
@@ -125,7 +145,18 @@ export default function PipelinePage() {
         </section>
       )}
 
-      {open !== null && <JobPanel jobId={open} matched={[]} profile={profile} onClose={() => (setOpen(null), load())} />}
+      {open !== null && (
+        <JobPanel
+          jobId={open}
+          matched={[]}
+          profile={profile}
+          onClose={() => {
+            setOpen(null)
+            load()
+            api.messageStats().then(setRatios).catch(() => {})
+          }}
+        />
+      )}
     </div>
   )
 }

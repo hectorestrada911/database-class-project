@@ -1,7 +1,7 @@
 import { env } from "./env.mjs";
 
 /** One call to the Responses API. Returns the model's text output. */
-export async function respond({ instructions, input, webSearch = false, timeoutMs = 90000 }) {
+export async function respond({ instructions, input, webSearch = false, timeoutMs = 45000 }) {
   if (!env.openaiKey) throw Object.assign(new Error("OPENAI_API_KEY is not set"), { status: 503 });
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -14,7 +14,8 @@ export async function respond({ instructions, input, webSearch = false, timeoutM
         model: env.openaiModel,
         instructions,
         input,
-        ...(webSearch ? { tools: [{ type: "web_search" }] } : {})
+        // A short search reads fewer pages. The model still has to be right, it just stops sooner.
+        ...(webSearch ? { tools: [{ type: "web_search", search_context_size: "low" }], reasoning: { effort: "low" } } : {})
       })
     });
     const data = await res.json();

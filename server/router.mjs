@@ -1,11 +1,13 @@
 import { env } from "./env.mjs";
 import { discover } from "./discover.mjs";
+import { importJob } from "./import.mjs";
 import { write } from "./write.mjs";
 import { tailor } from "./tailor.mjs";
 
 const routes = {
   "GET /api/health": async () => ({ openai: !!env.openaiKey, model: env.openaiModel, database: !!env.databaseUrl }),
   "POST /api/discover": (body) => discover(body),
+  "POST /api/import": (body) => importJob(body),
   "POST /api/write": (body) => write(body),
   "POST /api/tailor": (body) => tailor(body)
 };

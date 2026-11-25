@@ -47,28 +47,70 @@ export function LevelQuestion({ role, open, onPick }: { role: string; open: numb
   )
 }
 
-function useTween(target: number, ms = 560) {
-  const [v, setV] = useState(target)
-  const from = useRef(target)
+/** Same curve as the type on the home page: cubic-bezier(0.19, 0.9, 0.22, 1). */
+function unitBezier(x1: number, y1: number, x2: number, y2: number) {
+  const cx = 3 * x1
+  const bx = 3 * (x2 - x1) - cx
+  const ax = 1 - cx - bx
+  const cy = 3 * y1
+  const by = 3 * (y2 - y1) - cy
+  const ay = 1 - cy - by
+  const sampleX = (t: number) => ((ax * t + bx) * t + cx) * t
+  const sampleY = (t: number) => ((ay * t + by) * t + cy) * t
+  const sampleDX = (t: number) => (3 * ax * t + 2 * bx) * t + cx
+  return (x: number) => {
+    if (x <= 0) return 0
+    if (x >= 1) return 1
+    let t = x
+    for (let i = 0; i < 8; i++) {
+      const dx = sampleX(t) - x
+      if (Math.abs(dx) < 1e-5) break
+      const d = sampleDX(t)
+      if (Math.abs(d) < 1e-6) break
+      t = Math.min(1, Math.max(0, t - dx / d))
+    }
+    return sampleY(t)
+  }
+}
+
+const ease = unitBezier(0.19, 0.9, 0.22, 1)
+const COUNT_MS = 1100
+
+/** Paints the number straight onto the element, so the rest of the screen does not re-render each frame. */
+function Count({ n }: { n: number }) {
+  const ref = useRef<HTMLParagraphElement>(null)
+  const from = useRef(n)
   useEffect(() => {
-    const start = performance.now()
+    const el = ref.current
+    if (!el) return
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const a = from.current
+    if (reduce || a === n) {
+      from.current = n
+      el.textContent = n.toLocaleString()
+      return
+    }
+    const start = performance.now()
     let raf = 0
     const step = (t: number) => {
-      const p = Math.min(1, (t - start) / ms)
-      const x = Math.round(a + (target - a) * (1 - Math.pow(1 - p, 3)))
-      setV(x)
+      const p = Math.min(1, (t - start) / COUNT_MS)
+      const x = Math.round(a + (n - a) * ease(p))
       from.current = x
+      el.textContent = x.toLocaleString()
       if (p < 1) raf = requestAnimationFrame(step)
     }
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
-  }, [target, ms])
-  return v
+  }, [n])
+  return (
+    <p ref={ref} className="mt-3 font-serif text-[5.5rem] leading-none tabular-nums tracking-tight sm:text-[7rem]">
+      {n.toLocaleString()}
+    </p>
+  )
 }
 
-const STEP_MS = 720
-const HOLD_MS = 1000
+const STEP_MS = 980
+const HOLD_MS = 900
 
 /**
  * The search, shown as a funnel. The first number is the real open-roles count
@@ -96,10 +138,11 @@ export function Narrowing({
   const fit = Math.min(titled - 1, level === 'any' && !remote ? Math.max(floor * 4, Math.round(titled * 0.55)) : Math.max(floor * 3, Math.round(titled * 0.32)))
   const real = Math.min(fit - 1, Math.max(floor + Math.ceil(floor * 0.45), Math.round(fit * 0.55)))
   const fitLabel = [level !== 'any' ? `at ${levelWord(level)} level` : 'at every level', remote ? 'remote' : ''].filter(Boolean).join(', ')
+  const shownRole = /\sor\s/i.test(role) ? 'software' : role
 
   const stages = [
     { n: start, label: 'open roles in the US' },
-    { n: titled, label: `match “${role}”` },
+    { n: titled, label: `match “${shownRole}”` },
     { n: fit, label: fitLabel },
     { n: real, label: 'still open, links checked' },
     { n: final ?? real, label: final === 0 ? 'nothing fresh enough yet' : 'picked for you' },
@@ -124,17 +167,21 @@ export function Narrowing({
     }
   }, [i, final, onDone])
 
-  const shown = useTween(stages[i].n)
-  const width = 6 + 94 * (Math.log(shown + 1) / Math.log(start + 1))
+  const width = 8 + 92 * (Math.log(stages[i].n + 1) / Math.log(start + 1))
 
   return (
     <div className="rise mx-auto max-w-2xl py-6" aria-live="polite">
       <p className="text-sm text-muted">Narrowing it down for you</p>
-      <p className="mt-3 font-serif text-[5.5rem] leading-none tabular-nums tracking-tight sm:text-[7rem]">{shown.toLocaleString()}</p>
-      <p className="mt-2 text-lg text-ink-soft">{stages[i].label}</p>
+      <Count n={stages[i].n} />
+      <p key={stages[i].label} className="row-in mt-3 text-lg text-ink-soft">
+        {stages[i].label}
+      </p>
 
       <div className="mt-8 h-1.5 overflow-hidden rounded-full bg-sand">
-        <div className={`h-full rounded-full transition-[width] duration-500 ease-out ${i === 4 ? 'bg-sage' : 'bg-ink'}`} style={{ width: `${width}%` }} />
+        <div
+          className={`narrow-bar h-full w-full origin-left rounded-full ${i === 4 ? 'bg-sage' : 'bg-ink'}`}
+          style={{ transform: `scaleX(${width / 100})` }}
+        />
       </div>
 
       <ul className="mt-8 space-y-2.5">
@@ -142,12 +189,12 @@ export function Narrowing({
           const idx = k + 1
           const state = i > idx ? 'done' : i === idx ? 'now' : 'wait'
           return (
-            <li key={idx} className={`flex items-center gap-3 text-sm transition ${state === 'wait' ? 'text-muted/50' : 'text-ink'}`}>
-              <span className={`grid h-5 w-5 place-items-center rounded-full border ${state === 'done' ? 'border-sage bg-sage text-cream' : state === 'now' ? 'border-ink' : 'border-line'}`}>
-                {state === 'done' ? <Check className="h-3 w-3" /> : state === 'now' && idx === 3 && final === null ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+            <li key={idx} className={`flex items-center gap-3 text-sm transition-colors duration-500 ${state === 'wait' ? 'text-muted/40' : 'text-ink'}`}>
+              <span className={`grid h-5 w-5 place-items-center rounded-full border transition-colors duration-500 ${state === 'done' ? 'border-sage bg-sage text-cream' : state === 'now' ? 'border-ink' : 'border-line'}`}>
+                {state === 'done' ? <Check className="check-in h-3 w-3" /> : state === 'now' && idx === 3 && final === null ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
               </span>
               <span className="flex-1">{s.label}</span>
-              {state !== 'wait' && <span className="tabular-nums text-muted">{s.n.toLocaleString()}</span>}
+              <span className={`tabular-nums text-muted transition-opacity duration-500 ${state === 'wait' ? 'opacity-0' : 'opacity-100'}`}>{s.n.toLocaleString()}</span>
             </li>
           )
         })}

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { skillLabel } from '../lib/skills'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowRight, Bookmark, BookmarkCheck, FileText, FileUp, Globe, Loader2, Lock, MapPin, Search, SlidersHorizontal, Sparkles, Wifi, X } from 'lucide-react'
+import { ArrowRight, Globe, Loader2, Paperclip, Search, Sparkles } from 'lucide-react'
 import JobPanel from '../components/JobPanel'
+import JobRow from '../components/JobRow'
 import { LevelQuestion, Narrowing } from '../components/Narrowing'
-import { Chip, Empty, ScoreRing, btn } from '../components/ui'
-import { LEVELS, ago, ai, api, type JobResult, type Level, type Profile, type SearchResponse } from '../lib/api'
+import { AGES, LEVELS, ago, ai, api, place, type JobResult, type Level, type Profile, type SearchResponse } from '../lib/api'
+import { brand } from '../lib/companies'
 import { lastSearch, uploadResume } from '../lib/flow'
+import { asRow, catalogLink, jobLink } from '../lib/link'
+import { onePosting, searchRole } from '../lib/today'
 import {
   FREE_NOTES,
   FRESH_HOURS,
@@ -22,98 +25,38 @@ import {
   type LevelPref,
 } from '../lib/plan'
 
-type SearchOpts = { role: string; resumeId: number | null; level: Level; remoteOnly: boolean; maxAge: number }
+type SearchOpts = { role: string; resumeId: number | null; level: Level; remoteOnly: boolean; maxAge: number; location: string }
 
-/** Today's roles on the Free plan: who's hiring and when, with the title held back. */
+/** Today's roles on the Free plan, held until tomorrow. */
 function FreshLock({ jobs, role }: { jobs: JobResult[]; role: string }) {
-  const shown = jobs.slice(0, 3)
-  const more = jobs.length - shown.length
   return (
-    <section className="rise mt-6 overflow-hidden rounded-2xl border border-gold/40 bg-paper">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gold/25 bg-gold/[0.07] px-5 py-4">
-        <div>
-          <p className="flex items-center gap-2 text-sm font-semibold text-gold">
-            <span className="h-1.5 w-1.5 rounded-full bg-gold" /> Posted in the last {FRESH_HOURS} hours · Pro
-          </p>
-          <p className="mt-1 text-sm text-ink-soft">
-            {jobs.length} {role} {jobs.length === 1 ? 'role' : 'roles'} went up today. The first people to reach out get read. On Free they open tomorrow, once everyone else has seen them.
-          </p>
-        </div>
-        <button onClick={() => openPaywall('fresh')} className={`${btn.primary} shrink-0`}>
-          Unlock today's {jobs.length}
-        </button>
-      </div>
-      <ul className="divide-y divide-line">
-        {shown.map((j) => (
-          <li key={j.job_id}>
-            <button onClick={() => openPaywall('fresh')} className="group flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-sand/60">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line text-muted group-hover:text-gold">
-                <Lock className="h-4 w-4" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-xs font-semibold text-gold">Posted {ago(j.posted_at)}</span>
-                <span className="mt-0.5 block select-none truncate text-lg font-semibold blur-[6px]" aria-hidden>
-                  {j.title}
-                </span>
-                <span className="block truncate text-sm text-ink-soft">
-                  <span className="font-medium">{j.company}</span>
-                  <span className="text-muted"> · {j.is_remote ? 'Remote' : j.location || 'United States'}</span>
-                </span>
-              </span>
-              <span className="hidden text-sm text-muted group-hover:text-ink sm:block">{Math.round(j.score)}% match</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {more > 0 && (
-        <button onClick={() => openPaywall('fresh')} className="w-full border-t border-line px-5 py-3 text-left text-sm text-muted transition hover:text-ink">
-          + {more} more from today, each with the person to reach and a note written
-        </button>
-      )}
-    </section>
+    <button onClick={() => openPaywall('fresh')} className="group mt-5 flex w-full items-center gap-3 text-left text-sm text-ink-soft">
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+      <span className="flex-1">
+        <span className="font-medium text-gold">
+          {jobs.length} {role} {jobs.length === 1 ? 'role was' : 'roles were'} posted today.
+        </span>{' '}
+        Pro shows them now.
+      </span>
+      <ArrowRight className="h-4 w-4 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-gold" />
+    </button>
   )
 }
 
-/** Free-note tracker. Three dots while notes remain, a specific pitch once they're gone. */
-function NotesCard({ jobs, role }: { jobs: number; role: string }) {
-  const { pro, used, left } = usePlan()
-  if (pro) return null
+/** One line for the free notes. Hidden while every note is open for testing. */
+function NotesLine({ jobs, role }: { jobs: number; role: string }) {
+  const { pro, left } = usePlan()
+  if (pro || TESTING) return null
   const rest = Math.max(0, jobs - FREE_NOTES)
   return (
-    <div className="rounded-xl border border-line bg-paper p-5">
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold">{left > 0 ? 'Free notes' : 'Free notes used'}</p>
-        <span className="flex gap-1.5" aria-label={`${used} of ${FREE_NOTES} free notes used`}>
-          {Array.from({ length: FREE_NOTES }, (_, i) => (
-            <span key={i} className={`h-2 w-2 rounded-full ${i < used ? 'bg-ink' : 'bg-line'}`} />
-          ))}
-        </span>
-      </div>
-      {left > 0 ? (
-        <p className="mt-2 text-xs leading-relaxed text-muted">
-          Open a job and we write the note. {left} of {FREE_NOTES} left, then Pro writes one for every job.
-        </p>
-      ) : (
-        <>
-          <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-            {rest > 0 ? `${rest} more ${role} jobs here have notes written.` : 'Every job you open has a note written.'} Pro opens all of them.
-          </p>
-          <button onClick={() => openPaywall('notes')} className={`${btn.primary} mt-4 w-full`}>
-            Start Pro, {PRO_PRICE}/month
-          </button>
-        </>
-      )}
-    </div>
+    <p className="mt-5 text-sm text-muted">
+      {left > 0 ? `${left} of ${FREE_NOTES} notes left.` : rest > 0 ? `${rest} more ${role} notes are written.` : 'Notes are written for every job.'}{' '}
+      <button onClick={() => openPaywall('notes')} className="text-ink-soft underline decoration-1 underline-offset-4 hover:text-ink">
+        Pro is {PRO_PRICE} a month
+      </button>
+    </p>
   )
 }
-
-const AGES = [
-  { d: 1, label: '24 hours' },
-  { d: 3, label: '3 days' },
-  { d: 7, label: '7 days' },
-  { d: 14, label: '14 days' },
-  { d: 30, label: '30 days' },
-]
 
 function WebSearchCard({ role, level, onDone }: { role: string; level: Level; onDone: () => void }) {
   const [enabled, setEnabled] = useState<boolean | null>(null)
@@ -125,8 +68,10 @@ function WebSearchCard({ role, level, onDone }: { role: string; level: Level; on
     ai.health().then((h) => setEnabled(h.openai))
   }, [])
 
+  const open = pro || TESTING
+
   async function go() {
-    if (!pro) return openPaywall('web')
+    if (!open) return openPaywall('web')
     setBusy(true)
     setNote('')
     try {
@@ -145,32 +90,31 @@ function WebSearchCard({ role, level, onDone }: { role: string; level: Level; on
   }
 
   return (
-    <div className="rounded-xl border border-line bg-paper p-5">
-      <p className="flex items-center gap-2 text-sm font-semibold">
-        <Sparkles className="h-4 w-4 text-ember" /> Search the whole web
+    <div className="mt-10 border-t border-line pt-8">
+      <p className="flex items-center gap-2 text-[15px] text-ink-soft">
+        <Sparkles className="h-4 w-4 text-sage" /> Past the boards we already have. Up to 20 “{role}” roles from the last 30 days. Every link is opened before it is saved.
       </p>
-      <p className="mt-1 text-xs leading-relaxed text-muted">
-        AI looks beyond the company boards we track for “{role}” postings from the last 7 days. We open every link before saving it.
-      </p>
-      <button onClick={go} disabled={busy || (pro && !enabled)} className={`${btn.primary} mt-4 w-full`}>
+      <button onClick={go} disabled={busy || (open && enabled === false)} className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-ink px-5 text-[15px] font-medium text-cream transition hover:bg-ink/85 disabled:opacity-40">
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Globe className="h-4 w-4" />}
-        {busy ? 'Searching, about a minute…' : 'Find more with AI'}
-        {!pro && <span className="ml-1 rounded-md border border-cream/30 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">Pro</span>}
+        {busy ? 'Searching' : 'Find more on the web'}
+        {!open && <span className="text-xs text-cream/60">Pro</span>}
       </button>
-      {pro && enabled === false && <p className="mt-2 text-xs text-muted">Add OPENAI_API_KEY to .env to turn this on.</p>}
-      {note && <p className="mt-3 text-xs text-ink-soft">{note}</p>}
+      {open && enabled === false && <p className="mt-3 text-sm text-muted">Add OPENAI_API_KEY to .env to turn this on.</p>}
+      {note && <p className="mt-3 text-[15px] text-ink-soft">{note}</p>}
     </div>
   )
 }
 
-const LEVEL_LABEL: Record<string, string> = { intern: 'Intern', new_grad: 'New grad', junior: 'Early career', mid: 'Mid', senior: 'Senior', staff: 'Staff+' }
+const pill = (on: boolean) =>
+  `inline-flex h-9 items-center rounded-full border px-3.5 text-sm font-medium transition ${on ? 'border-ink bg-ink text-cream' : 'border-line text-ink-soft hover:border-ink/40 hover:text-ink'}`
 
 export default function Finder() {
   const [params, setParams] = useSearchParams()
   const [role, setRole] = useState(params.get('role') || '')
   const [level, setLevel] = useState<Level>('any')
   const [remoteOnly, setRemoteOnly] = useState(false)
-  const [maxAge, setMaxAge] = useState(14)
+  const [maxAge, setMaxAge] = useState(180)
+  const [where, setWhere] = useState('')
   const [useResume, setUseResume] = useState(true)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [data, setData] = useState<SearchResponse | null>(null)
@@ -194,7 +138,7 @@ export default function Finder() {
   const fresh = data ? data.results.filter((r) => r.hours_ago < FRESH_HOURS) : []
   const showFresh = pro || TESTING
   const locked = showFresh ? [] : fresh
-  const visible = data ? (showFresh ? data.results : data.results.filter((r) => r.hours_ago >= FRESH_HOURS)) : []
+  const visible = onePosting(data ? (showFresh ? data.results : data.results.filter((r) => r.hours_ago >= FRESH_HOURS)) : [])
 
   useEffect(() => {
     if (data) setSearchContext({ role: data.search.role_query, jobs: data.results.length, fresh: data.results.filter((r) => r.hours_ago < FRESH_HOURS).length })
@@ -219,7 +163,7 @@ export default function Finder() {
         setNarrow({ role: o.role.trim(), level: o.level, remote: o.remoteOnly, final: null })
       }
       try {
-        const res = await api.search({ role: o.role, resumeId: o.resumeId, level: o.level, remoteOnly: o.remoteOnly, maxAgeDays: o.maxAge })
+        const res = await api.search({ role: searchRole(o.role, o.level), resumeId: o.resumeId, level: o.level, remoteOnly: o.remoteOnly, maxAgeDays: o.maxAge, location: o.location })
         lastSearch.set(res.search.search_id)
         setParams({ role: o.role }, { replace: true })
         if (animate) {
@@ -275,7 +219,7 @@ export default function Finder() {
           const remote = pref?.remote ?? false
           setLevel(lv)
           setRemoteOnly(remote)
-          begin({ role: initial, resumeId: p.resume?.resume_id ?? null, level: lv, remoteOnly: remote, maxAge: 14 })
+          begin({ role: initial, resumeId: p.resume?.resume_id ?? null, level: lv, remoteOnly: remote, maxAge: 180, location: '' })
         } else {
           const prev = lastSearch.get()
           if (prev)
@@ -305,7 +249,7 @@ export default function Finder() {
       setUseResume(true)
       const r = role.trim() || up.role || 'software engineer'
       setRole(r)
-      begin({ role: r, resumeId: up.resumeId, level, remoteOnly, maxAge })
+      begin({ role: r, resumeId: up.resumeId, level, remoteOnly, maxAge, location: where })
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -313,13 +257,35 @@ export default function Finder() {
     }
   }
 
-  const search = (patch: Partial<{ level: Level; remoteOnly: boolean; maxAge: number; useResume: boolean }> = {}, newRole = false) => {
-    const next = { level, remoteOnly, maxAge, useResume, ...patch }
+  const search = (patch: Partial<{ level: Level; remoteOnly: boolean; maxAge: number; useResume: boolean; location: string }> = {}, newRole = false) => {
+    const list = newRole ? catalogLink(role) : null
+    if (list) {
+      const lv = list.level === 'intern' ? 'intern' : 'new_grad'
+      setRole(list.role)
+      setLevel(lv)
+      setLevelPref({ level: lv, remote: remoteOnly })
+      begin({ role: list.role, resumeId: useResume ? (profile?.resume?.resume_id ?? null) : null, level: lv, remoteOnly, maxAge, location: where })
+      return
+    }
+    const link = newRole ? jobLink(role) : null
+    if (link) {
+      setLoading(true)
+      setError('')
+      ai.importJob(link)
+        .then((j) => {
+          setOpenJob(asRow(j))
+          setRole('')
+        })
+        .catch((e) => setError((e as Error).message))
+        .finally(() => setLoading(false))
+      return
+    }
+    const next = { level, remoteOnly, maxAge, useResume, location: where, ...patch }
     if (patch.level !== undefined || patch.remoteOnly !== undefined) {
       const lv = next.level === 'junior' || next.level === 'staff' ? 'any' : next.level
       setLevelPref({ level: lv, remote: next.remoteOnly })
     }
-    const o = { role, resumeId: next.useResume ? (profile?.resume?.resume_id ?? null) : null, level: next.level, remoteOnly: next.remoteOnly, maxAge: next.maxAge }
+    const o = { role, resumeId: next.useResume ? (profile?.resume?.resume_id ?? null) : null, level: next.level, remoteOnly: next.remoteOnly, maxAge: next.maxAge, location: next.location }
     if (newRole) begin(o)
     else run(o)
   }
@@ -327,269 +293,172 @@ export default function Finder() {
   const markSaved = (jobId: number, saved: boolean) =>
     setData((d) => (d ? { ...d, results: d.results.map((r) => (r.job_id === jobId ? { ...r, saved } : r)) } : d))
 
-  async function toggleSave(job: JobResult) {
-    markSaved(job.job_id, !job.saved)
-    try {
-      if (job.saved) await api.unsave(job.job_id)
-      else await api.setStage(job.job_id, 'saved')
-    } catch {
-      markSaved(job.job_id, job.saved)
-    }
-  }
-
   return (
-    <div className="mx-auto max-w-7xl px-5 pb-10 pt-10">
-      {/* search bar */}
-      <div className="rise rounded-2xl border border-line bg-paper p-4 shadow-card sm:p-5">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            search({}, true)
-          }}
-          className="flex flex-col gap-3 lg:flex-row"
-        >
-          <label className="flex flex-1 items-center gap-3 rounded-full border border-line bg-paper px-5 focus-within:border-ink/40 focus-within:ring-4 focus-within:ring-ink/5">
-            <Search className="h-5 w-5 text-muted" />
-            <input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Role you want, e.g. software engineer" className="min-w-0 flex-1 bg-transparent py-3.5 text-base outline-none" />
-          </label>
-          <button type="submit" disabled={loading || role.trim().length < 2} className={`${btn.ember} px-7 py-3.5`}>
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Find fresh jobs
+    <div className="mx-auto max-w-3xl px-6 pb-16 pt-14 sm:pt-16">
+      <h1 className="rise font-serif text-5xl leading-[1.02] sm:text-6xl">
+        {data ? (
+          <>
+            {visible.length || data.results.length} <em>{(visible.length || data.results.length) === 1 ? 'role' : 'roles'}.</em>
+          </>
+        ) : (
+          <>
+            Search <em>every role.</em>
+          </>
+        )}
+      </h1>
+      {data && <p className="rise rise-1 mt-4 text-[17px] text-ink-soft">For {data.search.role_query}. Open one. The note is written.</p>}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          search({}, true)
+        }}
+        className="rise rise-1 mt-8 flex h-14 items-center gap-3 rounded-2xl border border-line bg-paper pl-5 pr-2 transition focus-within:border-ink/40"
+      >
+        <Search className="h-[18px] w-[18px] shrink-0 text-muted" />
+        <input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Search, or paste a job link" aria-label="Role or job link" enterKeyHint="search" className="min-w-0 flex-1 bg-transparent text-[17px] text-ink outline-none placeholder:text-muted" />
+        <button type="submit" disabled={loading || role.trim().length < 2} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-ink px-4 text-sm font-medium text-cream transition hover:bg-ink/85 disabled:opacity-30">
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-3.5 w-3.5" />} {jobLink(role) ? 'Open' : 'Search'}
+        </button>
+      </form>
+
+      <div className="rise rise-2 mt-3 flex flex-wrap items-center gap-2">
+        {LEVELS.map((l) => (
+          <button
+            key={l.id}
+            aria-pressed={level === l.id}
+            onClick={() => {
+              setLevel(l.id)
+              if (data) search({ level: l.id })
+            }}
+            className={pill(level === l.id)}
+          >
+            {l.label}
           </button>
-        </form>
-
-        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 px-1 text-sm">
-          <span className="inline-flex items-center gap-1.5 text-muted">
-            <SlidersHorizontal className="h-4 w-4" /> Level
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            {LEVELS.map((l) => (
-              <Chip
-                key={l.id}
-                active={level === l.id}
-                onClick={() => {
-                  setLevel(l.id)
-                  if (data) search({ level: l.id })
-                }}
-              >
-                {l.label}
-              </Chip>
-            ))}
-          </div>
-          <span className="hidden h-5 w-px bg-line sm:block" />
-          <label className="inline-flex items-center gap-2 text-ink-soft">
-            Posted within
-            <select
-              value={maxAge}
-              onChange={(e) => {
-                setMaxAge(Number(e.target.value))
-                if (data) search({ maxAge: Number(e.target.value) })
-              }}
-              className="rounded-full border border-line bg-paper px-3 py-1 text-sm outline-none"
-            >
-              {AGES.map((a) => (
-                <option key={a.d} value={a.d}>
-                  {a.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="inline-flex cursor-pointer items-center gap-2 text-ink-soft">
-            <input
-              type="checkbox"
-              checked={remoteOnly}
-              onChange={(e) => {
-                setRemoteOnly(e.target.checked)
-                if (data) search({ remoteOnly: e.target.checked })
-              }}
-              className="h-4 w-4 accent-[var(--color-ink)]"
-            />
-            Remote only
-          </label>
-
-          <div className="ml-auto flex items-center gap-2">
-            {profile?.resume ? (
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-sage/30 bg-sage-soft px-3 py-1.5 text-sage">
-                <input
-                  type="checkbox"
-                  checked={useResume}
-                  onChange={(e) => {
-                    setUseResume(e.target.checked)
-                    if (data) search({ useResume: e.target.checked })
-                  }}
-                  className="h-3.5 w-3.5 accent-[var(--color-sage)]"
-                />
-                <FileText className="h-4 w-4" />
-                <span className="max-w-40 truncate font-medium">{profile.resume.file_name}</span>
-              </label>
-            ) : null}
-            <button type="button" onClick={() => fileRef.current?.click()} className={btn.quiet} disabled={uploading}>
-              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
-              {profile?.resume ? 'Replace resume' : 'Match to my resume'}
-            </button>
-            <input ref={fileRef} type="file" accept=".pdf,.txt,.md" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-          </div>
-        </div>
+        ))}
+        <button
+          aria-pressed={remoteOnly}
+          onClick={() => {
+            setRemoteOnly(!remoteOnly)
+            if (data) search({ remoteOnly: !remoteOnly })
+          }}
+          className={pill(remoteOnly)}
+        >
+          Remote
+        </button>
+        {AGES.map((a) => (
+          <button
+            key={a.d}
+            aria-pressed={maxAge === a.d}
+            onClick={() => {
+              setMaxAge(a.d)
+              if (data) search({ maxAge: a.d })
+            }}
+            className={pill(maxAge === a.d)}
+          >
+            {a.label}
+          </button>
+        ))}
+        <input
+          value={where}
+          onChange={(e) => setWhere(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              setWhere(e.currentTarget.value)
+              if (data) search({ location: e.currentTarget.value })
+            }
+          }}
+          placeholder="City"
+          aria-label="City"
+          className="h-9 w-28 rounded-full border border-line bg-transparent px-3.5 text-sm text-ink outline-none placeholder:text-muted focus:border-ink/40"
+        />
+        <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="ml-auto inline-flex h-9 max-w-full items-center gap-2 text-sm text-ink-soft transition hover:text-ink">
+          {uploading ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Paperclip className="h-4 w-4 shrink-0" />}
+          <span className="max-w-28 truncate">{uploading ? 'Reading' : profile?.resume ? profile.resume.file_name : 'Add my resume'}</span>
+        </button>
+        <input ref={fileRef} type="file" accept=".pdf,.txt,.md" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
       </div>
 
-      {error && <p className="mt-4 rounded-2xl bg-ember-soft px-4 py-3 text-sm text-ember">{error}</p>}
+      {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
 
-      {/* results */}
       <div className="mt-10">
         {asking ? (
           <LevelQuestion role={asking.role.trim()} open={openCount} onPick={answer} />
         ) : narrow ? (
           <Narrowing open={openCount} role={narrow.role} level={narrow.level} remote={narrow.remote} final={narrow.final} onDone={finishNarrowing} />
         ) : loading && !data ? (
-          <div className="space-y-3">
+          <ul className="divide-y divide-line border-y border-line">
             {Array.from({ length: 6 }, (_, i) => (
-              <div key={i} className="skeleton h-28 rounded-xl" />
+              <li key={i} className="flex items-center gap-4 py-3.5">
+                <span className="skeleton h-11 w-11 shrink-0 rounded-xl" />
+                <span className="flex-1 space-y-2.5">
+                  <span className="skeleton block h-3 w-2/3 rounded-full" />
+                  <span className="skeleton block h-2.5 w-1/3 rounded-full" />
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         ) : !data ? (
-          <Empty title="Tell us the role you want.">Type a job title above, or upload your resume and we'll pick the role and rank every match against your skills.</Empty>
+          <p className="text-[17px] leading-relaxed text-ink-soft">Type a job. Nurse, analyst, python, anything.</p>
         ) : (
-          <div className={`grid gap-10 lg:grid-cols-[1fr_18rem] ${loading ? 'opacity-60 transition' : ''}`}>
-            <div>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h1 className="font-serif text-4xl">
-                  {data.results.length} {data.results.length === 1 ? 'role' : 'roles'} <span className="text-muted">picked for</span> <em>{data.search.role_query}</em>
-                </h1>
-                <p className="text-sm text-muted">{data.search.used_resume ? 'Ranked by resume fit and freshness' : 'Ranked by title match and freshness'}</p>
-              </div>
-              {data.results.length > 0 && <p className="mt-2 text-[17px] text-ink-soft">Each one comes with the person to message there, and your note, already written.</p>}
+          <div className={loading ? 'pointer-events-none opacity-40 transition-opacity' : ''}>
+            {locked.length > 0 && <FreshLock jobs={locked} role={data.search.role_query} />}
 
-              {locked.length > 0 && <FreshLock jobs={locked} role={data.search.role_query} />}
-              {locked.length > 0 && visible.length > 0 && (
-                <p className="mt-8 text-sm font-medium text-muted">Older than a day · {visible.length} open on Free</p>
-              )}
+            {hint && visible.length > 0 && (
+              <p className="mb-2 flex items-center gap-3 text-sm text-muted">
+                <span className="flex-1">Open a job. The person and the note are already there.</span>
+                <button
+                  onClick={() => {
+                    markHintSeen()
+                    setHint(false)
+                  }}
+                  className="text-ink-soft underline decoration-1 underline-offset-4 hover:text-ink"
+                >
+                  Close
+                </button>
+              </p>
+            )}
 
-              {hint && data.results.length > 0 && (
-                <div className="rise mt-5 flex items-center gap-3 rounded-xl border border-sage/30 bg-sage-soft px-4 py-3 text-sm text-ink">
-                  <span className="live-dot shrink-0" aria-hidden />
-                  <span className="flex-1">Open any job. You'll get the person to message, and your note, ready to copy. Three steps, about a minute.</span>
-                  <button
-                    onClick={() => {
-                      markHintSeen()
-                      setHint(false)
-                    }}
-                    aria-label="Dismiss"
-                    className="rounded-full p-1 text-muted hover:text-ink"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              )}
+            {data.results.length === 0 ? (
+              <p className="text-[17px] leading-relaxed text-ink-soft">Nothing that fresh. Try a wider title, or a longer window.</p>
+            ) : (
+              <ul className="jobs divide-y divide-line border-y border-line">
+                {visible.map((j, i) => (
+                  <JobRow
+                    key={j.job_id}
+                    i={i}
+                    company={j.company}
+                    title={j.title}
+                    sub={`${brand(j.company)} · ${place(j)}`}
+                    right={
+                      <>
+                        {data.search.used_resume && <span className="hidden sm:inline">{Math.round(j.score)}% fit · </span>}
+                        <span className={j.hours_ago < FRESH_HOURS ? 'text-sage' : ''}>{ago(j.posted_at)}</span>
+                      </>
+                    }
+                    onClick={() => open(j)}
+                  />
+                ))}
+              </ul>
+            )}
 
-              {data.results.length === 0 ? (
-                <div className="mt-6">
-                  <Empty title="Nothing that fresh yet.">Try a broader title, a longer posting window, or "Any level". New jobs arrive every few hours.</Empty>
-                </div>
-              ) : visible.length === 0 ? null : (
-                <ul className={`${locked.length > 0 ? 'mt-3' : 'mt-6'} space-y-3`}>
-                  {visible.map((j, i) => (
-                    <li key={j.job_id} className="rise" style={{ animationDelay: `${Math.min(i, 10) * 0.03}s` }}>
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => open(j)}
-                        onKeyDown={(e) => e.key === 'Enter' && open(j)}
-                        className={`group flex cursor-pointer gap-4 rounded-xl border bg-paper p-5 transition hover:-translate-y-0.5 hover:border-ink/25 hover:shadow-lift ${openJob?.job_id === j.job_id ? 'border-ink/40 shadow-lift' : 'border-line shadow-card'}`}
-                      >
-                        <ScoreRing score={j.score} />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                            {j.hours_ago < FRESH_HOURS && (
-                              <span className="rounded-md bg-gold/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gold">Today</span>
-                            )}
-                            <span className={`inline-flex items-center gap-1 font-semibold ${j.hours_ago <= 48 ? 'text-sage' : 'text-muted'}`}>
-                              {j.hours_ago <= 48 && <span className="h-1.5 w-1.5 rounded-full bg-sage" />}
-                              Posted {ago(j.posted_at)}
-                            </span>
-                            {LEVEL_LABEL[j.level] && <span className="text-muted">{LEVEL_LABEL[j.level]}</span>}
-                          </div>
-                          <p className="mt-1 truncate text-lg font-semibold group-hover:text-ember">{j.title}</p>
-                          <p className="flex flex-wrap items-center gap-x-3 text-sm text-ink-soft">
-                            <span className="font-medium">{j.company}</span>
-                            <span className="inline-flex items-center gap-1 text-muted">
-                              {j.is_remote ? <Wifi className="h-3.5 w-3.5" /> : <MapPin className="h-3.5 w-3.5" />}
-                              <span className="max-w-72 truncate">{j.location || 'United States'}</span>
-                            </span>
-                          </p>
-                          {(j.matched.length > 0 || j.missing.length > 0) && (
-                            <div className="mt-3 flex flex-wrap gap-1.5">
-                              {j.matched.slice(0, 5).map((s) => (
-                                <Chip key={s} tone="good">
-                                  {skillLabel(s)}
-                                </Chip>
-                              ))}
-                              {data.search.used_resume &&
-                                j.missing.slice(0, 3).map((s) => (
-                                  <Chip key={s} tone="gap">
-                                    + {skillLabel(s)}
-                                  </Chip>
-                                ))}
-                              {!data.search.used_resume &&
-                                j.missing.slice(0, 5).map((s) => (
-                                  <Chip key={s} tone="plain">
-                                    {skillLabel(s)}
-                                  </Chip>
-                                ))}
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex shrink-0 flex-col items-end justify-between">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              toggleSave(j)
-                            }}
-                            className="rounded-full p-2 text-muted transition hover:bg-sand hover:text-ink"
-                            aria-label={j.saved ? 'Remove from pipeline' : 'Save to pipeline'}
-                            title={j.saved ? 'Saved to pipeline' : 'Save to pipeline'}
-                          >
-                            {j.saved ? <BookmarkCheck className="h-5 w-5 text-ember" /> : <Bookmark className="h-5 w-5" />}
-                          </button>
-                          <span className="hidden items-center gap-1 whitespace-nowrap text-sm text-muted transition group-hover:text-ink sm:inline-flex">
-                            Who to message <ArrowRight className="h-3.5 w-3.5" />
-                          </span>
-                        </div>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
-              <NotesCard jobs={visible.length} role={data.search.role_query} />
-              <WebSearchCard role={data.search.role_query} level={data.search.level_filter} onDone={() => search()} />
-              {data.demand.length > 0 && (
-                <div className="rounded-xl border border-line bg-paper p-5">
-                  <p className="text-sm font-semibold">What these jobs ask for</p>
-                  <p className="mt-1 text-xs text-muted">{data.search.used_resume ? 'Green means it is already on your resume.' : 'Upload a resume to see which you have.'}</p>
-                  <ul className="mt-4 space-y-2">
-                    {data.demand.map((d) => (
-                      <li key={d.name} className="flex items-center justify-between text-sm">
-                        <span className={`${d.have ? 'font-medium text-sage' : ''}`}>
-                          {d.have ? '✓ ' : ''}
-                          {skillLabel(d.name)}
-                        </span>
-                        <span className="tabular-nums text-muted">{d.jobs}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {!profile?.resume && (
-                <div className="rounded-xl border border-line bg-paper p-5">
-                  <p className="font-serif text-2xl leading-tight">Rank these against your resume.</p>
-                  <p className="mt-2 text-sm text-ink-soft">Your resume is read in the browser and only its text is stored, linked to your private workspace.</p>
-                  <button onClick={() => fileRef.current?.click()} className={`${btn.ember} mt-4 w-full`}>
-                    <FileUp className="h-4 w-4" /> Upload resume
-                  </button>
-                </div>
-              )}
-            </aside>
+            <NotesLine jobs={visible.length} role={data.search.role_query} />
+            <WebSearchCard role={data.search.role_query} level={data.search.level_filter} onDone={() => search()} />
+            {data.demand.length > 0 && (
+              <p className="mt-8 text-sm leading-relaxed text-muted">
+                These jobs ask for{' '}
+                {data.demand.slice(0, 8).map((d, i) => (
+                  <span key={d.name}>
+                    {i > 0 && ', '}
+                    <span className={d.have ? 'text-sage' : 'text-ink-soft'}>
+                      {skillLabel(d.name)} {d.jobs}
+                    </span>
+                  </span>
+                ))}
+                .
+              </p>
+            )}
           </div>
         )}
       </div>

@@ -24,12 +24,65 @@ export interface TodayState {
   held: number
   /** Everything that matched, so "ten" can be read against it. */
   matched: number
+  /** How far back this list looked, in days. */
+  maxAge: number
+  /** City or state typed into the location filter. Empty means the whole US. */
+  location: string
   /** Which picker built this list. Older lists get rebuilt once. */
   pickVersion?: number
 }
 
 /** Bump when the testing picker changes, so a saved list from the old rules rebuilds once. */
-const PICK_VERSION = 2
+export const PICK_VERSION = 10
+
+/** The big list: software roles a new grad would actually apply to, not one narrow title. */
+export const IMPORTANT_QUERY = 'software or backend or frontend or "full stack" or "forward deployed"'
+
+const LEVEL_WORDS: Record<string, RegExp> = {
+  new_grad: /\b(new\s*grads?|new\s*graduates?|early\s*career|entry[-\s]?level)\b/gi,
+  intern: /\b(intern(ship)?s?|co-?ops?)\b/gi,
+  junior: /\b(juniors?)\b/gi,
+  senior: /\b(seniors?|sr\.?)\b/gi,
+  mid: /\b(mid[-\s]?levels?)\b/gi,
+  staff: /\b(staff)\b/gi,
+}
+
+/** The level pill already filters. Drop those words so "engineer new grad" still finds titles that do not say "new grad". */
+export function searchRole(role: string, level: string): string {
+  const rx = LEVEL_WORDS[level]
+  const trimmed = role.trim()
+  if (!rx) return trimmed
+  const next = trimmed.replace(rx, ' ').replace(/\s+/g, ' ').trim()
+  return next.length >= 2 ? next : trimmed
+}
+
+/** First row for each company and title. A repeat of the same posting drops. A different role at that company stays. */
+export function onePosting<T extends { company_id: number; title: string }>(rows: T[]): T[] {
+  const seen = new Set<string>()
+  return rows.filter((r) => {
+    const key = `${r.company_id}\n${r.title.trim().toLowerCase()}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+const NUDGE = 'leadline.nudge'
+
+export function nudgeHidden(id: number): boolean {
+  try {
+    const until = JSON.parse(localStorage.getItem(NUDGE) || '{}')[id]
+    return typeof until === 'number' && until > Date.now()
+  } catch {
+    return false
+  }
+}
+
+export function snoozeNudge(id: number) {
+  const map = JSON.parse(localStorage.getItem(NUDGE) || '{}')
+  map[id] = Date.now() + 7 * 864e5
+  localStorage.setItem(NUDGE, JSON.stringify(map))
+}
 
 /** Local calendar day, so the ten turn over at the user's midnight. */
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -57,48 +110,20 @@ export const loadToday = (): TodayState | null => {
   return v
 }
 
-/** While testing, fill the ten from the newest postings that still match. */
-function focusRecent(rows: JobResult[]): JobResult[] {
-  if (!TESTING) return rows
-  const within = (hours: number) => rows.filter((r) => r.hours_ago <= hours)
-  const window = within(72).length >= DAILY ? within(72) : within(24 * 7).length >= DAILY ? within(24 * 7) : rows
-  return [...window].sort((a, b) => a.hours_ago - b.hours_ago)
-}
-
-export async function pickToday(o: { role: string; level: Level; remote: boolean; resumeId: number | null; pro: boolean }): Promise<TodayState> {
-  // While testing, search the last few days first so the ten are actually new, then widen if that is too thin.
-  const windows = TESTING ? [3, 7, 14] : [14]
-  let res = await api.search({ role: o.role, resumeId: o.resumeId, level: o.level, remoteOnly: o.remote, maxAgeDays: windows[0] })
-  let open = focusRecent(res.results.filter((r) => !reposts(r.company) && (o.pro || TESTING || r.hours_ago >= FRESH_HOURS)))
-  for (const days of windows.slice(1)) {
-    // A short recent list beats padding with jobs from last week.
-    if (open.length >= (TESTING ? 4 : DAILY)) break
-    res = await api.search({ role: o.role, resumeId: o.resumeId, level: o.level, remoteOnly: o.remote, maxAgeDays: days })
-    open = focusRecent(res.results.filter((r) => !reposts(r.company) && (o.pro || TESTING || r.hours_ago >= FRESH_HOURS)))
-  }
-  // A level that leaves nothing is a dead end. Show every level instead of an empty page.
-  if (open.length === 0 && o.level !== 'any') return pickToday({ ...o, level: 'any' })
+export async function pickToday(o: { role: string; level: Level; remote: boolean; resumeId: number | null; pro: boolean; maxAge?: number; location?: string }): Promise<TodayState> {
+  const maxAge = o.maxAge && o.maxAge > 0 ? o.maxAge : 180
+  const location = (o.location ?? '').trim()
+  const res = await api.search({ role: searchRole(o.role, o.level), resumeId: o.resumeId, level: o.level, remoteOnly: o.remote, maxAgeDays: maxAge, location })
+  const open = res.results
+    .filter((r) => !reposts(r.company) && (o.pro || TESTING || r.hours_ago >= FRESH_HOURS))
+    .sort((a, b) => a.hours_ago - b.hours_ago)
+  // A level that leaves nothing is a dead end. A city filter that leaves nothing stays empty.
+  if (open.length === 0 && o.level !== 'any' && !location) return pickToday({ ...o, level: 'any' })
   lastSearch.set(res.search.search_id)
 
   const today = dayKey()
   const seen = read<Record<string, string>>(SEEN, {})
-  // Jobs shown on an earlier day stay out, unless that leaves fewer than ten.
-  let pool = open.filter((r) => !seen[r.job_id] || seen[r.job_id] === today)
-  if (pool.length < DAILY) pool = open
-
-  // One per company first, so the ten are ten different doors.
-  const picks: JobResult[] = []
-  const companies = new Set<number>()
-  for (const r of pool) {
-    if (picks.length === DAILY) break
-    if (companies.has(r.company_id)) continue
-    companies.add(r.company_id)
-    picks.push(r)
-  }
-  for (const r of pool) {
-    if (picks.length === DAILY) break
-    if (!picks.includes(r)) picks.push(r)
-  }
+  const picks = onePosting(open)
 
   const cutoff = dayKey(new Date(Date.now() - 21 * 864e5))
   const kept = Object.fromEntries(Object.entries(seen).filter(([, d]) => d >= cutoff))
@@ -107,7 +132,7 @@ export async function pickToday(o: { role: string; level: Level; remote: boolean
 
   const state: TodayState = {
     date: today,
-    role: res.search.role_query,
+    role: o.role.trim(),
     level: o.level,
     remote: o.remote,
     resumeId: o.resumeId,
@@ -116,6 +141,8 @@ export async function pickToday(o: { role: string; level: Level; remote: boolean
     picks,
     held: o.pro || TESTING ? 0 : res.results.length - open.length,
     matched: res.results.length,
+    maxAge,
+    location,
     pickVersion: TESTING ? PICK_VERSION : undefined,
   }
   localStorage.setItem(KEY, JSON.stringify(state))

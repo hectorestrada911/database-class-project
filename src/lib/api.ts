@@ -45,7 +45,11 @@ export interface SearchResponse {
 
 export interface ContactRole { contact_role_id: number; label: string; search_keywords: string; why: string }
 export interface Contact { contact_id: number; contact_role_id: number; full_name: string; linkedin_url: string | null; email: string | null; created_at: string }
-export interface Message { message_id: number; contact_role_id: number; contact_id: number | null; channel: Channel; subject: string | null; body: string; status: MessageStatus; created_at: string; sent_at: string | null }
+export interface Message { message_id: number; contact_role_id: number; contact_id: number | null; channel: Channel; subject: string | null; body: string; status: MessageStatus; created_at: string; sent_at: string | null; kind: string | null }
+export interface MessageStats {
+  kinds: { kind: string; sent: number; replied: number }[]
+  waiting: { message_id: number; job_id: number; kind: string | null; sent_at: string; title: string; company: string; name: string | null }[]
+}
 
 export interface JobDetail {
   job: { job_id: number; title: string; location: string; is_remote: boolean; level: string; url: string; posted_at: string; description: string; company_id: number; company: string }
@@ -122,14 +126,15 @@ export const api = {
     withWs<void>('update_profile', { p_name: p.name, p_school: p.school, p_grad_year: p.gradYear, p_proof: p.proof }),
   addResume: (fileName: string, body: string) =>
     withWs<{ resume_id: number; skills: string[] }>('add_resume', { p_file_name: fileName, p_body: body }),
-  search: (o: { role: string; resumeId: number | null; level: Level; remoteOnly: boolean; maxAgeDays: number }) =>
+  search: (o: { role: string; resumeId: number | null; level: Level; remoteOnly: boolean; maxAgeDays: number; location?: string }) =>
     withWs<SearchResponse>('run_search', {
       p_role: o.role,
       p_resume_id: o.resumeId,
       p_level: o.level,
       p_remote_only: o.remoteOnly,
       p_max_age_days: o.maxAgeDays,
-      p_limit: 100,
+      p_location: o.location?.trim() || '',
+      p_limit: 3000,
     }).then(namedSearch),
   getSearch: (id: number) => withWs<SearchResponse>('get_search', { p_search_id: id }).then(namedSearch),
   searches: () => withWs<{ search_id: number; role_query: string; level_filter: Level; created_at: string; results: number }[]>('list_searches'),
@@ -137,7 +142,7 @@ export const api = {
   saveContact: (o: { jobId: number; roleId: number; name: string; linkedin: string; email: string }) =>
     withWs<number>('save_contact', { p_job_id: o.jobId, p_role_id: o.roleId, p_name: o.name, p_linkedin: o.linkedin, p_email: o.email }),
   deleteContact: (id: number) => withWs<void>('delete_contact', { p_contact_id: id }),
-  saveMessage: (o: { jobId: number; roleId: number; contactId: number | null; channel: Channel; subject: string | null; body: string; status: MessageStatus }) =>
+  saveMessage: (o: { jobId: number; roleId: number; contactId: number | null; channel: Channel; subject: string | null; body: string; status: MessageStatus; kind: string }) =>
     withWs<number>('save_message', {
       p_job_id: o.jobId,
       p_role_id: o.roleId,
@@ -146,7 +151,9 @@ export const api = {
       p_subject: o.subject,
       p_body: o.body,
       p_status: o.status,
+      p_kind: o.kind,
     }),
+  messageStats: () => withWs<MessageStats>('message_stats'),
   setMessageStatus: (id: number, status: MessageStatus) => withWs<void>('set_message_status', { p_message_id: id, p_status: status }),
   deleteMessage: (id: number) => withWs<void>('delete_message', { p_message_id: id }),
   setStage: (jobId: number, stage: Stage) => withWs<void>('set_stage', { p_job_id: jobId, p_stage: stage }),
@@ -169,6 +176,7 @@ export const ai = {
     server<{ suggested: number; verified: number; inserted: number; companies: number }>('discover', { role, level }),
   write: (input: unknown) => server<{ subject: string | null; body: string }>('write', input),
   tailor: (input: unknown) => server<{ summary: string | null; bullets: { id: string; text: string }[] }>('tailor', input),
+  importJob: (url: string) => server<{ job_id: number; title: string; company: string; url: string; location: string; is_remote: boolean }>('import', { url }),
 }
 
 export function ago(iso: string): string {
@@ -188,6 +196,13 @@ export const place = (j: { location: string; is_remote: boolean }) =>
         .replace(/^US-[A-Z]{2}-/, '')
         .split(/[,;|]|\s\/\s/)[0]
         .trim() || 'United States'
+
+export const AGES: { d: number; label: string }[] = [
+  { d: 1, label: 'Today' },
+  { d: 7, label: '7 days' },
+  { d: 30, label: '30 days' },
+  { d: 180, label: '6 months' },
+]
 
 export const LEVELS: { id: Level; label: string }[] = [
   { id: 'any', label: 'Any level' },

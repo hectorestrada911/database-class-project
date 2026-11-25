@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Check, Copy } from 'lucide-react'
 import FieldHero from '../components/FieldHero'
 import { CompanyIcon } from '../components/JobRow'
 import JobPanel from '../components/JobPanel'
-import { api, ago, type JobDetail, type Profile, type Pulse } from '../lib/api'
+import { copyText } from '../components/ui'
+import { api, ago, place, type JobDetail, type Profile, type Pulse } from '../lib/api'
 import { brand, known, reposts } from '../lib/companies'
 import { draftMessage } from '../lib/messages'
+import { currentVoice } from '../lib/voices'
 import { FREE_NOTES, PRO_PRICE, openPaywall } from '../lib/plan'
 import { skillLabel } from '../lib/skills'
 import { GENERIC } from '../lib/tailor'
@@ -45,6 +47,7 @@ function Note({ jobs, details }: { jobs: Latest; details: Record<number, JobDeta
   const job = ready[at % Math.max(1, ready.length)]
   const d = job ? details[job.job_id] : undefined
   const to = d?.roles?.[0]?.label ?? 'Technical Recruiter'
+  const voice = currentVoice()
   const note = useMemo(
     () =>
       job && d
@@ -55,12 +58,14 @@ function Note({ jobs, details }: { jobs: Latest; details: Record<number, JobDeta
             company: brand(job.company),
             jobTitle: job.title,
             level: job.level,
-            matched: d.skills.filter((s) => !GENERIC.test(s)).slice(0, 2),
+            matched: [],
             sender: { name: '', school: '', gradYear: null, proof: '' },
             tone: 'warm',
+            ask: voice.ask || undefined,
+            template: voice.template,
           }).body
         : '',
-    [job, d, to],
+    [job, d, to, voice],
   )
   const typed = useTyped(still ? '' : note, 17)
   const shown = still ? note : typed
@@ -173,6 +178,99 @@ function FittedResume({ skills }: { skills: string[] }) {
           {[12, 9, 14, 10].map(bar)}
         </div>
       </div>
+    </div>
+  )
+}
+
+/**
+ * The close of the page. Three real roles, and the note to each recruiter,
+ * ready to copy. Nobody is named. We never invent a person.
+ */
+function Waiting({ jobs, details }: { jobs: Latest; details: Record<number, JobDetail> }) {
+  const three = useMemo(() => jobs.filter((j) => details[j.job_id]).slice(0, 3), [jobs, details])
+  const [at, setAt] = useState(0)
+  const [copied, setCopied] = useState(false)
+  const job = three[Math.min(at, Math.max(0, three.length - 1))]
+  const d = job ? details[job.job_id] : undefined
+  const to = d?.roles?.[0]?.label ?? 'Technical Recruiter'
+  const voice = currentVoice()
+  const body = useMemo(
+    () =>
+      job && d
+        ? draftMessage({
+            channel: 'linkedin',
+            roleLabel: to,
+            contactName: '',
+            company: brand(job.company),
+            jobTitle: job.title,
+            level: job.level,
+            matched: [],
+            sender: { name: '', school: '', gradYear: null, proof: '' },
+            tone: 'warm',
+            link: job.url,
+            ask: voice.ask || undefined,
+            template: voice.template,
+          }).body
+        : '',
+    [job, d, to, voice],
+  )
+  const [prose, url] = body.split('\n')
+
+  useEffect(() => setCopied(false), [job?.job_id])
+
+  if (!three.length)
+    return (
+      <div className="mt-12 space-y-4">
+        <div className="skeleton h-14 rounded-xl" />
+        <div className="skeleton h-14 rounded-xl" />
+        <div className="skeleton h-14 rounded-xl" />
+      </div>
+    )
+
+  return (
+    <div className="mt-12 grid grid-cols-1 items-start gap-x-16 gap-y-10 lg:grid-cols-2">
+      <ul className="divide-y divide-line border-y border-line">
+        {three.map((j, i) => {
+          const on = j.job_id === job?.job_id
+          return (
+            <li key={j.job_id}>
+              <button onClick={() => setAt(i)} aria-current={on} className="group flex w-full items-center gap-4 py-4 text-left">
+                <CompanyIcon name={j.company} className="h-11 w-11 rounded-xl" />
+                <span className="min-w-0 flex-1">
+                  <span className={`block truncate text-[17px] font-medium ${on ? 'text-ink' : 'text-ink-soft'}`}>{j.title.trim()}</span>
+                  <span className="block truncate text-sm text-muted">
+                    {brand(j.company)} · {place(j)} · {ago(j.posted_at)}
+                  </span>
+                </span>
+                <ArrowRight className={`h-4 w-4 shrink-0 transition duration-300 ${on ? 'translate-x-0 text-ink opacity-100' : '-translate-x-1 text-muted opacity-0 group-hover:translate-x-0 group-hover:opacity-100'}`} />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+
+      {job && (
+        <div key={job.job_id} className="row-in min-w-0">
+          <p className="text-[15px] text-ink-soft">
+            To the {to.toLowerCase()} at <span className="text-ink">{brand(job.company)}</span>
+          </p>
+          <p className="mt-5 font-serif text-[1.35rem] leading-[1.4] text-ink sm:text-[1.55rem]">{prose}</p>
+          {url && <p className="mt-4 truncate text-sm text-muted">{url.replace(/^https?:\/\/(www\.)?/, '')}</p>}
+          <div className="mt-6 flex items-center gap-4">
+            <button
+              onClick={async () => {
+                await copyText(body)
+                setCopied(true)
+              }}
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-ink px-5 text-[15px] font-medium text-cream transition hover:bg-ink/85"
+            >
+              {copied ? <Check className="check-in h-4 w-4 text-sage" /> : <Copy className="h-4 w-4" />}
+              {copied ? 'Copied' : 'Copy message'}
+            </button>
+            <span className="text-sm tabular-nums text-muted">{body.length} / 300</span>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -374,12 +472,10 @@ export default function Home() {
 
       <Reveal className="mx-auto mt-24 max-w-6xl px-6 sm:mt-32">
         <div className="border-t border-line pt-16">
-          <h2 className="font-serif text-5xl leading-[1] sm:text-7xl">
-            Today’s ten <em>are waiting.</em>
+          <h2 className="font-serif text-5xl leading-[1.02] sm:text-7xl">
+            The recruiter <em>is waiting.</em>
           </h2>
-          <Link to="/today" className="group mt-9 inline-flex h-12 items-center gap-2 rounded-xl bg-ink px-7 text-[15px] font-medium text-cream transition hover:bg-ink/85">
-            Get my ten <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
-          </Link>
+          <Waiting jobs={ten} details={details} />
         </div>
       </Reveal>
 

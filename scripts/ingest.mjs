@@ -19,7 +19,7 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 
-const MAX_AGE_DAYS = 30;
+const MAX_AGE_DAYS = 90;
 const CONCURRENCY = 16;
 const limitArg = process.argv.indexOf("--limit");
 const LIMIT = limitArg > 0 ? Number(process.argv[limitArg + 1]) : Infinity;
@@ -95,7 +95,7 @@ async function greenhouse(token) {
         external_id: String(j.id),
         title: j.title,
         location,
-        is_remote: /remote/i.test(location),
+        is_remote: /remote/i.test(location) || /remote/i.test(j.title || ""),
         url: j.absolute_url,
         description: htmlToText(j.content),
         posted_at: j.first_published || j.updated_at
@@ -111,7 +111,7 @@ async function lever(token) {
   const jobs = data
     .map((j) => {
       const location = j.categories?.allLocations?.join(" / ") || j.categories?.location || "";
-      const remote = j.workplaceType === "remote" || /remote/i.test(location);
+      const remote = j.workplaceType === "remote" || /remote/i.test(location) || /remote/i.test(j.text || "");
       const lists = (j.lists || []).map((l) => `${l.text}\n${htmlToText(l.content)}`).join("\n");
       return {
         external_id: j.id,

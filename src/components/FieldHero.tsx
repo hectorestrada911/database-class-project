@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Loader2, Paperclip } from 'lucide-react'
+import { ArrowRight, Loader2, Paperclip, Search } from 'lucide-react'
 import JobRow from './JobRow'
-import { api, ago, place, type FieldJob } from '../lib/api'
+import { ai, api, ago, place, type FieldJob } from '../lib/api'
 import { KNOWN_KEYS, known } from '../lib/companies'
 import { uploadResume } from '../lib/flow'
+import { catalogLink, jobLink } from '../lib/link'
+import { setLevelPref } from '../lib/plan'
 
 /**
  * The fields the home page offers. `query` is a title search in the same
@@ -95,6 +97,7 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
   const [at, setAt] = useState(0)
   const [pointed, setPointed] = useState(still)
   const [text, setText] = useState('')
+  const [q, setQ] = useState('')
   const [own, setOwn] = useState<Board[number] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -105,14 +108,20 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
   const held = pointed || paused || at === OWN
 
   useEffect(() => {
-    api
-      .fieldBoard(
-        FIELDS.map((f) => f.query),
-        KNOWN_KEYS,
-        ROWS * 3,
-      )
-      .then(setBoard)
-      .catch(() => setBoard([]))
+    let live = true
+    // One query per field. Asking for all eight at once trips the database time limit and the column stays empty.
+    const empty = (query: string): Board[number] => ({ query, open: 0, new_this_week: 0, jobs: [] })
+    Promise.all(
+      FIELDS.map((f) =>
+        api
+          .fieldBoard([f.query], KNOWN_KEYS, ROWS * 3)
+          .then((b) => b[0] ?? empty(f.query))
+          .catch(() => empty(f.query)),
+      ),
+    ).then((rows) => live && setBoard(rows))
+    return () => {
+      live = false
+    }
   }, [])
 
   useEffect(() => {
@@ -124,7 +133,7 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
   // The typed line searches as it is typed.
   const query = text.trim()
   useEffect(() => {
-    if (query.length < 2) return setOwn(null)
+    if (query.length < 2 || jobLink(query)) return setOwn(null)
     const turn = ++typing.current
     const t = setTimeout(
       () =>
@@ -141,6 +150,27 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
   const data = at === OWN ? own : board?.[at]
   const jobs = useMemo(() => pickKnown(data?.jobs), [data])
   const go = (role: string) => role.trim().length > 1 && nav(`/today?role=${encodeURIComponent(role.trim())}`)
+  const all = (role: string) => role.trim().length > 1 && nav(`/find?role=${encodeURIComponent(role.trim())}`)
+
+  async function submit(text: string) {
+    const list = catalogLink(text)
+    if (list) {
+      setLevelPref({ level: list.level === 'intern' ? 'intern' : 'new_grad', remote: false })
+      nav(`/today?role=${encodeURIComponent(list.role)}`)
+      return
+    }
+    const link = jobLink(text)
+    if (!link) return all(text)
+    setBusy(true)
+    setError('')
+    try {
+      const j = await ai.importJob(link)
+      nav(`/today?open=${j.job_id}`)
+    } catch (e) {
+      setError((e as Error).message)
+      setBusy(false)
+    }
+  }
 
   async function onFile(f: File | undefined) {
     if (!f) return
@@ -160,7 +190,7 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
   return (
     <section className="mx-auto max-w-6xl px-6 pt-12 sm:pt-16" onMouseEnter={() => setPointed(true)} onMouseLeave={() => setPointed(still)}>
       <h1 className="font-serif text-[clamp(2.7rem,7.3vw,5.75rem)] leading-[1.02]">
-        {'What are you looking for?'.split(' ').map((w, n) => (
+        {'Reach the right person.'.split(' ').map((w, n) => (
           <span key={n}>
             <span className="word">
               <span style={{ '--i': n } as CSSProperties}>{w}</span>
@@ -168,6 +198,29 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
           </span>
         ))}
       </h1>
+      <p className="mt-5 max-w-md text-[17px] leading-relaxed text-ink-soft">Every job comes with who to message, and what to say.</p>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit(q)
+        }}
+        className="mt-8 flex h-14 max-w-xl items-center gap-3 rounded-2xl border border-line bg-paper pl-5 pr-2 transition focus-within:border-ink/40"
+      >
+        <Search className="h-[18px] w-[18px] shrink-0 text-muted" />
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search, or paste a job link"
+          aria-label="Search, or paste a job link"
+          enterKeyHint="search"
+          autoComplete="off"
+          className="min-w-0 flex-1 bg-transparent text-[17px] text-ink outline-none placeholder:text-muted"
+        />
+        <button type="submit" disabled={busy || q.trim().length < 2} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-ink px-4 text-sm font-medium text-cream transition hover:bg-ink/85 disabled:opacity-30">
+          {busy && jobLink(q) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowRight className="h-3.5 w-3.5" />} {jobLink(q) ? 'Open' : 'Search'}
+        </button>
+      </form>
 
       <div className="mt-9 grid grid-cols-1 items-start gap-x-10 gap-y-10 sm:mt-12 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_33rem] lg:gap-x-16">
         <div className="min-w-0">
@@ -199,7 +252,7 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
-                  go(query)
+                  submit(query)
                 }}
               >
                 <input
@@ -209,7 +262,7 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
                     setAt(OWN)
                   }}
                   onFocus={() => setAt(OWN)}
-                  placeholder={at === OWN ? 'Type a job' : 'Something else'}
+                  placeholder={at === OWN ? 'Type a job, or paste a link' : 'Something else'}
                   aria-label="Type any job"
                   enterKeyHint="search"
                   autoComplete="off"
@@ -275,7 +328,7 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
                 ))}
                 {data && (
                   <li className="row-in" style={{ '--i': jobs.length } as CSSProperties}>
-                    <button onClick={() => go(field.role)} className="job group flex h-14 w-full items-center gap-2 text-left text-[15px] font-medium text-ink outline-none">
+                    <button onClick={() => all(field.role)} className="job group flex h-14 w-full items-center gap-2 text-left text-[15px] font-medium text-ink outline-none">
                       {data.open > 0 ? `See all ${data.open.toLocaleString()}` : 'Nothing open right now. Try another title'}
                       <ArrowRight className="h-4 w-4 transition-transform duration-300 ease-out group-hover:translate-x-1" />
                     </button>

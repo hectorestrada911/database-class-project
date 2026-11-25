@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "ingest": "node scripts/ingest.mjs",
+    "ingest": "node scripts/ingest.mjs && node scripts/ingest-simplify.mjs",
     "benchmark": "node scripts/benchmark.mjs",
     "seed-sql": "node scripts/gen-seed-sql.mjs",
     "pdf": "node scripts/make-pdf.mjs",

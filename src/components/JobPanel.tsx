@@ -2,11 +2,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { ArrowRight, Check, ChevronDown, Copy, ExternalLink, FileText, Loader2, Lock, Mail, RefreshCw, Send, Sparkles, Trash2, X } from 'lucide-react'
 import { Chip, CopyLink, Linkedin, copyText, input } from './ui'
 import { CompanyIcon } from './JobRow'
-import { STAGES, ago, ai, api, place, type Channel, type Contact, type ContactRole, type JobDetail, type MessageStatus, type Profile, type Stage } from '../lib/api'
-import { draftMessage, fillKeywords, googleXrayUrl, linkedinSearchUrl, roleAndTeam } from '../lib/messages'
+import { STAGES, ago, ai, api, place, type Channel, type Contact, type ContactRole, type JobDetail, type MessageStats, type MessageStatus, type Profile, type Stage } from '../lib/api'
+import { captureTemplate, draftMessage, fillKeywords, googleXrayUrl, linkedinSearchUrl, roleAndTeam } from '../lib/messages'
+import { deleteVoice, saveVoice, setDefaultVoice, updateVoice, useVoices, VOICES, type Voice } from '../lib/voices'
 import { skillLabel } from '../lib/skills'
 import { GENERIC } from '../lib/tailor'
 import { TESTING, noteUnlocked, openPaywall, useFreeNote, usePlan } from '../lib/plan'
+import { RESUME_URL } from '../lib/resume-link'
+import { lookupCounts, noteLookup, noteSent, useLookups } from '../lib/lookups'
 import TailorPanel from './TailorPanel'
 
 interface Props {
@@ -39,7 +42,7 @@ function Step({ n, state, title, last = false, children }: { n: number; state: S
       {!last && <span aria-hidden className={`absolute bottom-1 left-[15px] top-10 w-px transition-colors duration-500 ${state === 'done' ? 'bg-sage/50' : 'bg-line'}`} />}
       <span
         className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-medium tabular-nums transition-colors duration-300 ${
-          state === 'done' ? 'bg-sage text-cream' : state === 'now' ? 'bg-ink text-cream' : 'border border-line text-muted'
+          state === 'done' ? 'bg-sage text-cream' : state === 'now' ? 'beat bg-ink text-cream' : 'border border-line text-muted'
         }`}
       >
         {state === 'done' ? <Check className="check-in h-4 w-4" /> : n}
@@ -53,8 +56,8 @@ function Step({ n, state, title, last = false, children }: { n: number; state: S
 }
 
 /**
- * A job, opened. Three things to do, top to bottom: find the person, copy
- * the note, send it. Everything else is one click away and out of sight.
+ * A job, opened. Three things to do, top to bottom: copy the message, find
+ * the person, send it. Everything else is one click away and out of sight.
  */
 export default function JobPanel({ jobId, roleId: startRole = null, score, matched, profile, onClose, onSavedChange }: Props) {
   const [d, setD] = useState<JobDetail | null>(null)
@@ -73,6 +76,7 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
   const [found, setFound] = useState(false)
   const [justSent, setJustSent] = useState(false)
   const [again, setAgain] = useState(false)
+  const [kept, setKept] = useState(false)
   const [busy, setBusy] = useState(false)
   const [adjust, setAdjust] = useState(false)
   const [about, setAbout] = useState(false)
@@ -82,6 +86,13 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
   const [aiNote, setAiNote] = useState('')
   const [fit, setFit] = useState(false)
   const [withLink, setWithLink] = useState(true)
+  const [withResume, setWithResume] = useState(true)
+  const [stats, setStats] = useState<MessageStats | null>(null)
+  const voices = useVoices()
+  const lookups = useLookups()
+  const reach = lookupCounts(lookups)
+  const voiceList = useMemo(() => [...VOICES, ...voices.custom], [voices])
+  const voice: Voice = voiceList.find((v) => v.id === voices.defaultId) ?? VOICES[0]
   const note = useRef<HTMLTextAreaElement>(null)
   const fitOpen = useRef(false)
   fitOpen.current = fit
@@ -91,12 +102,19 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
     ai.health().then((h) => setAiOn(h.openai))
   }, [])
 
+  useEffect(() => {
+    api.messageStats().then(setStats).catch(() => {})
+  }, [jobId, justSent])
+
   const load = () =>
     api
       .job(jobId)
       .then((j) => {
         setD(j)
-        setRoleId((r) => r ?? j.roles?.find((x) => x.contact_role_id === startRole)?.contact_role_id ?? j.roles?.[0]?.contact_role_id ?? null)
+        const known = j.contacts[0]
+        setRoleId((r) => r ?? known?.contact_role_id ?? j.roles?.find((x) => x.contact_role_id === startRole)?.contact_role_id ?? j.roles?.[0]?.contact_role_id ?? null)
+        setContactId((id) => id ?? known?.contact_id ?? null)
+        if (known) setFound(true)
       })
       .catch((e) => setError((e as Error).message))
 
@@ -146,8 +164,11 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
       sender: me,
       tone,
       link: withLink ? d.job.url : '',
+      resume: withResume ? RESUME_URL : '',
+      ask: voice.template ? undefined : voice.ask,
+      template: voice.template,
     })
-  }, [d, role, theirName, channel, tone, me, shared, withLink])
+  }, [d, role, theirName, channel, tone, me, shared, withLink, withResume, voice])
 
   useEffect(() => {
     if (draft && !edited) {
@@ -164,7 +185,7 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
 
   const sentMsgs = d?.messages.filter((m) => m.status !== 'draft') ?? []
   const sent = justSent || sentMsgs.length > 0
-  const working = !sent || again
+  const working = !sent
 
   // The note is as tall as what it says, so there is never a box to scroll inside.
   useLayoutEffect(() => {
@@ -172,7 +193,7 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
     if (!el) return
     el.style.height = 'auto'
     el.style.height = `${el.scrollHeight + 2}px`
-  }, [body, channel, gated, working, d])
+  }, [body, channel, gated, working, again, d])
 
   if (error)
     return (
@@ -200,17 +221,26 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
   const people = d.contacts.filter((c) => c.contact_role_id === roleId)
   const whoLower = theirName || (role?.label || 'them').toLowerCase()
   const linkedinHref = contact?.linkedin_url || linkedinSearchUrl(keywords)
-  const done = [found || people.length > 0 || toName.trim().length >= 2, copied]
+  const done = [copied, found || people.length > 0 || toName.trim().length >= 2]
   const now = done.indexOf(false) === -1 ? 2 : done.indexOf(false)
   const state = (i: number): StepState => (i < 2 && done[i] ? 'done' : i === now ? 'now' : 'wait')
 
-  function pickRole(id: number) {
+  function pickRole(id: number, keepNote = false) {
+    const known = d?.contacts.find((c) => c.contact_role_id === id)
     setRoleId(id)
-    setContactId(null)
+    setContactId(keepNote ? null : (known?.contact_id ?? null))
     setToName('')
     setSaving(false)
-    setEdited(false)
     setCopied(false)
+    if (keepNote) {
+      setAgain(true)
+      setEdited(true)
+      setFound(false)
+      setBody((b) => b.replace(/^Hey(?: [^!\n]{0,40})?!/, 'Hey!'))
+    } else {
+      setEdited(false)
+      setFound(!!known)
+    }
   }
 
   /** Typing their name puts it in the greeting, without undoing anything already rewritten by hand. */
@@ -254,15 +284,37 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
     setCopied(true)
   }
 
+  function keep() {
+    if (!role) return
+    const template = captureTemplate(body, {
+      channel,
+      roleLabel: role.label,
+      contactName: theirName,
+      company: job.company,
+      jobTitle: job.title,
+      level: job.level,
+      matched: shared,
+      sender: me,
+      tone,
+      link: withLink ? job.url : '',
+      resume: withResume ? RESUME_URL : '',
+    })
+    if (voice.custom) updateVoice(voice.id, template)
+    else saveVoice('Mine', template)
+    setKept(true)
+    setCopied(false)
+  }
+
   async function save(status: MessageStatus) {
     if (!role) return
     setBusy(true)
     try {
-      await api.saveMessage({ jobId, roleId: role.contact_role_id, contactId: contact?.contact_id ?? null, channel, subject: channel === 'email' ? subject : null, body, status })
+      await api.saveMessage({ jobId, roleId: role.contact_role_id, contactId: contact?.contact_id ?? null, channel, subject: channel === 'email' ? subject : null, body, status, kind: voice.name })
       if (status !== 'draft') {
         onSavedChange?.(true)
         setJustSent(true)
         setAgain(false)
+        if (channel === 'linkedin') noteSent({ jobId, company: job.company, role: role.label, name: theirName })
       }
       await load()
     } catch (e) {
@@ -317,6 +369,9 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
             <span className="text-muted">
               {' '}
               · {place(job)} · {ago(job.posted_at)}
+              {job.level === 'new_grad' && ' · New grad'}
+              {job.level === 'intern' && ' · Internship'}
+              {shared[0] && ` · Asks for ${skillLabel(shared[0])}`}
               {score !== undefined && ` · ${Math.round(score)}% fit`}
             </span>
           </p>
@@ -326,6 +381,11 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
             </a>
             <CopyLink url={job.url} className={quiet} label="Copy its link" />
           </p>
+          {reach.looked > 0 && (
+            <p className="mt-3 text-sm text-muted">
+              <span className="text-ink">{reach.looked}</span> searched on LinkedIn. <span className="text-ink">{reach.sent}</span> {reach.sent === 1 ? 'message' : 'messages'} marked sent.
+            </p>
+          )}
         </header>
 
         {/* sent */}
@@ -335,26 +395,89 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
               <Check className="h-6 w-6" />
             </span>
             <h3 className="mt-5 font-serif text-[1.9rem] leading-tight">Sent.</h3>
-            <p className="mt-2 max-w-md text-[15px] leading-relaxed text-ink-soft">
-              {job.company} is now under Messaged in your pipeline. When they reply, mark it below.
-            </p>
+            <p className="mt-2 max-w-md text-[15px] leading-relaxed text-ink-soft">Same note for someone else at {job.company}.</p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {roles.map((r) => {
+                const wrote = sentMsgs.some((m) => m.contact_role_id === r.contact_role_id)
+                const on = again && r.contact_role_id === roleId
+                return (
+                  <button key={r.contact_role_id} aria-pressed={on} onClick={() => pickRole(r.contact_role_id, true)} className={`${pill(on)} gap-1.5`}>
+                    {wrote && <Check className="h-3.5 w-3.5 text-sage" />}
+                    {r.label}
+                  </button>
+                )
+              })}
+            </div>
+            {again && role && <p className="row-in mt-3 max-w-md text-[15px] leading-relaxed text-ink-soft">{role.why}</p>}
+
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
               <button onClick={onClose} className={solid}>
                 Next job <ArrowRight className="h-4 w-4" />
               </button>
-              <button
-                onClick={() => {
-                  setAgain(true)
-                  setCopied(false)
-                  setFound(false)
-                  setContactId(null)
-                  setToName('')
-                }}
-                className={quiet}
-              >
-                Message someone else here
-              </button>
+              {sentMsgs[0]?.status === 'sent' && (
+                <button
+                  onClick={() =>
+                    api.setMessageStatus(sentMsgs[0].message_id, 'replied').then(() => {
+                      load()
+                      api.messageStats().then(setStats).catch(() => {})
+                    })
+                  }
+                  className="text-[15px] font-medium text-sage transition hover:text-sage/80"
+                >
+                  They replied
+                </button>
+              )}
             </div>
+
+            {again && (
+              <div className="rise mt-8 border-t border-line pt-8">
+                <h4 className="font-serif text-2xl leading-tight">Same note. Next person.</h4>
+                <p className="mt-2 max-w-md text-[15px] leading-relaxed text-ink-soft">The company stays. Their name goes in the greeting.</p>
+                <label className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] text-ink-soft">
+                  Their name
+                  <input
+                    value={toName}
+                    onChange={(e) => nameThem(e.target.value)}
+                    placeholder="First name"
+                    autoComplete="off"
+                    className="h-10 w-44 rounded-xl border border-line bg-transparent px-3.5 text-[15px] text-ink outline-none transition placeholder:text-muted focus:border-ink/40"
+                  />
+                </label>
+                <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+                  <a
+                    href={linkedinHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => noteLookup({ jobId, company: job.company, role: role?.label || '', name: theirName })}
+                    className={outline}
+                  >
+                    <Linkedin className="h-4 w-4" /> Open LinkedIn
+                  </a>
+                </div>
+                <textarea
+                  ref={note}
+                  value={body}
+                  onChange={(e) => {
+                    setBody(e.target.value)
+                    setEdited(true)
+                    setKept(false)
+                    setCopied(false)
+                  }}
+                  rows={3}
+                  spellCheck
+                  aria-label="Your message"
+                  className="mt-4 block w-full resize-none overflow-hidden rounded-2xl border border-line bg-paper px-5 py-4 text-[17px] leading-[1.6] text-ink outline-none transition focus:border-ink/40"
+                />
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <button onClick={copy} className={copied ? outline : `${solid} halo`}>
+                    {copied ? <Check className="check-in h-4 w-4 text-sage" /> : <Copy className="h-4 w-4" />} {copied ? 'Copied' : 'Copy message'}
+                  </button>
+                  <button disabled={busy || overLimit || body.length < 20} onClick={() => save('sent')} className={outline}>
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} I sent this one too
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
         )}
 
@@ -362,111 +485,7 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
           <>
             <ol className="mt-10 border-t border-line pt-9">
               {/* 1 */}
-              <Step n={1} state={state(0)} title="Find the person">
-                {roles.length > 1 && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {roles.map((r) => (
-                      <button key={r.contact_role_id} aria-pressed={r.contact_role_id === roleId} onClick={() => pickRole(r.contact_role_id)} className={pill(r.contact_role_id === roleId)}>
-                        {r.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {role && (
-                  <p key={role.contact_role_id} className="row-in mt-3 max-w-md text-[15px] leading-relaxed text-ink-soft">
-                    {roles.length > 1 ? role.why : `${role.label}. ${role.why}`}
-                  </p>
-                )}
-                <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-                  <a href={linkedinHref} target="_blank" rel="noreferrer" onClick={() => setFound(true)} className={state(0) === 'now' ? solid : outline}>
-                    <Linkedin className="h-4 w-4" /> {contact?.linkedin_url ? `Open ${contact.full_name.split(' ')[0]}’s profile` : 'Open LinkedIn'}
-                  </a>
-                  <a
-                    href={googleXrayUrl(job.company, role?.label === 'Alumni' ? me.school || 'alumni' : keywords.replace(job.company, '').trim())}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={() => setFound(true)}
-                    className={quiet}
-                  >
-                    or search Google
-                  </a>
-                </div>
-
-                {people.length > 0 && (
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    {people.map((p) => {
-                      const on = p.contact_id === contactId
-                      return (
-                        <span key={p.contact_id} className={`inline-flex h-9 items-center gap-2 rounded-full border pl-3.5 pr-2 text-sm font-medium transition ${on ? 'border-ink bg-ink text-cream' : 'border-line text-ink-soft'}`}>
-                          <button
-                            onClick={() => {
-                              setContactId(on ? null : p.contact_id)
-                              setEdited(false)
-                              setCopied(false)
-                            }}
-                          >
-                            {p.full_name}
-                          </button>
-                          <button
-                            aria-label={`Remove ${p.full_name}`}
-                            onClick={async () => {
-                              await api.deleteContact(p.contact_id)
-                              if (on) setContactId(null)
-                              load()
-                            }}
-                            className="opacity-60 transition hover:opacity-100"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        </span>
-                      )
-                    })}
-                  </div>
-                )}
-
-                {!contact && (
-                  <div className="mt-5">
-                    <label className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] text-ink-soft">
-                      Found someone?
-                      <input
-                        value={toName}
-                        onChange={(e) => nameThem(e.target.value)}
-                        placeholder="Their first name"
-                        autoComplete="off"
-                        className="h-10 w-44 rounded-xl border border-line bg-transparent px-3.5 text-[15px] text-ink outline-none transition placeholder:text-muted focus:border-ink/40"
-                      />
-                      {toName.trim().length >= 2 && !saving && (
-                        <span className="row-in inline-flex items-center gap-1.5 text-sm text-sage">
-                          <Check className="h-3.5 w-3.5" /> In your note
-                        </span>
-                      )}
-                    </label>
-                    {toName.trim().length >= 2 &&
-                      (saving ? (
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault()
-                            savePerson()
-                          }}
-                          className="rise mt-3 flex flex-wrap gap-2"
-                        >
-                          <input required value={profileLink} onChange={(e) => setProfileLink(e.target.value)} placeholder="Paste their LinkedIn link" autoFocus className={`${input} h-10 min-w-0 flex-1 basis-56 py-0`} />
-                          <button disabled={busy} className={`${outline} h-10 px-4 text-sm`}>
-                            Save
-                          </button>
-                        </form>
-                      ) : (
-                        <button onClick={() => setSaving(true)} className={`${quiet} mt-3`}>
-                          Keep their profile with this job
-                        </button>
-                      ))}
-                  </div>
-                )}
-                <p className="mt-4 text-sm text-muted">We never make up names. You pick the real person.</p>
-              </Step>
-
-              {/* 2 */}
-              <Step n={2} state={state(1)} title="Copy your note">
+              <Step n={1} state={state(0)} title="Copy the message">
                 {channel === 'email' && !gated && (
                   <input
                     value={subject}
@@ -487,7 +506,7 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                     <div className="absolute inset-0 grid place-items-center bg-cream/70 p-5 text-center">
                       <div>
                         <Lock className="mx-auto h-5 w-5 text-muted" />
-                        <p className="mt-3 font-serif text-xl leading-snug">Your note to {whoLower} is ready.</p>
+                        <p className="mt-3 font-serif text-xl leading-snug">Your message to {whoLower} is ready.</p>
                         <button onClick={() => openPaywall('notes')} className={`${solid} mt-4`}>
                           Unlock with Pro
                         </button>
@@ -502,18 +521,73 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                       onChange={(e) => {
                         setBody(e.target.value)
                         setEdited(true)
+                        setKept(false)
                         setCopied(false)
                       }}
                       rows={3}
                       spellCheck
-                      aria-label="Your note"
+                      aria-label="Your message"
                       className="mt-4 block w-full resize-none overflow-hidden rounded-2xl border border-line bg-paper px-5 py-4 text-[17px] leading-[1.6] text-ink outline-none transition focus:border-ink/40"
                     />
 
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                      {voiceList.map((v) => {
+                        const on = v.id === voice.id
+                        return (
+                          <span key={v.id} className={`inline-flex h-9 items-center rounded-full border text-sm font-medium transition ${on ? 'border-ink bg-ink text-cream' : 'border-line text-ink-soft hover:border-ink/40 hover:text-ink'}`}>
+                            <button
+                              onClick={() => {
+                                if (v.id === voice.id) return
+                                setDefaultVoice(v.id)
+                                setEdited(false)
+                                setCopied(false)
+                              }}
+                              className={v.custom ? 'pl-3.5 pr-1.5' : 'px-3.5'}
+                            >
+                              {v.name}
+                            </button>
+                            {v.custom && (
+                              <button
+                                aria-label={`Remove ${v.name}`}
+                                onClick={() => {
+                                  deleteVoice(v.id)
+                                  setEdited(false)
+                                  setCopied(false)
+                                }}
+                                className="pr-2.5 opacity-60 transition hover:opacity-100"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </span>
+                        )
+                      })}
+                    </div>
+                    <p className="mt-2 text-sm text-muted">Every note starts with {voice.name}.</p>
+                    <RatioLine stats={stats} />
+
                     <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-                      <button onClick={copy} className={state(1) === 'now' ? solid : outline}>
-                        {copied ? <Check className="check-in h-4 w-4 text-sage" /> : <Copy className="h-4 w-4" />} {copied ? 'Copied' : 'Copy note'}
+                      <button onClick={copy} className={state(0) === 'now' ? `${solid} halo` : outline}>
+                        {copied ? <Check className="check-in h-4 w-4 text-sage" /> : <Copy className="h-4 w-4" />} {copied ? 'Copied' : 'Copy message'}
                       </button>
+                      {(edited || kept) && (
+                        <button onClick={keep} className={outline}>
+                          {kept ? 'Template saved' : 'Save this template'}
+                        </button>
+                      )}
+                      <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-ink-soft">
+                        <input
+                          type="checkbox"
+                          checked={withResume}
+                          onChange={(e) => {
+                            setWithResume(e.target.checked)
+                            setEdited(false)
+                            setCopied(false)
+                          }}
+                          className="h-4 w-4 accent-[#4ade80]"
+                        />
+                        Resume
+                      </label>
                       {channel === 'linkedin' && (
                         <span className={`text-sm tabular-nums ${overLimit ? 'font-medium text-red-400' : 'text-muted'}`}>
                           {body.length} / 300{overLimit && '. Too long for LinkedIn'}
@@ -524,12 +598,14 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                       </button>
                     </div>
 
+                    {kept && <p className="mt-3 text-sm text-sage">Saved. The next job keeps this note and swaps the company, the role, and the links.</p>}
+
                     {!me.school && !adjust && (
                       <p className="mt-3 text-sm text-muted">
                         <button onClick={() => setAdjust(true)} className="text-ink-soft underline decoration-1 underline-offset-4 hover:text-ink">
                           Add your school
                         </button>{' '}
-                        and the note says who you are.
+                        and the message says who you are.
                       </p>
                     )}
                     {!plan.pro && !TESTING && (
@@ -631,6 +707,121 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                 )}
               </Step>
 
+              {/* 2 */}
+              <Step n={2} state={state(1)} title="Find the person">
+                {roles.length > 1 && (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {roles.map((r) => (
+                      <button key={r.contact_role_id} aria-pressed={r.contact_role_id === roleId} onClick={() => pickRole(r.contact_role_id)} className={pill(r.contact_role_id === roleId)}>
+                        {r.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {role && (
+                  <p key={role.contact_role_id} className="row-in mt-3 max-w-md text-[15px] leading-relaxed text-ink-soft">
+                    {roles.length > 1 ? role.why : `${role.label}. ${role.why}`}
+                  </p>
+                )}
+                <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+                  <a
+                    href={linkedinHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => {
+                      setFound(true)
+                      noteLookup({ jobId, company: job.company, role: role?.label || '', name: theirName })
+                    }}
+                    className={state(1) === 'now' ? `${solid} halo` : outline}
+                  >
+                    <Linkedin className="h-4 w-4" /> {contact?.linkedin_url ? `Open ${contact.full_name.split(' ')[0]}’s profile` : 'Open LinkedIn'}
+                  </a>
+                  <a
+                    href={googleXrayUrl(job.company, role?.label === 'Alumni' ? me.school || 'alumni' : keywords.replace(job.company, '').trim())}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => setFound(true)}
+                    className={quiet}
+                  >
+                    or search Google
+                  </a>
+                </div>
+
+                {contact && <p className="mt-3 text-sm text-muted">{contact.full_name} is saved for {job.company}. The next role here starts with them.</p>}
+
+                {people.length > 0 && (
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    {people.map((p) => {
+                      const on = p.contact_id === contactId
+                      return (
+                        <span key={p.contact_id} className={`inline-flex h-9 items-center gap-2 rounded-full border pl-3.5 pr-2 text-sm font-medium transition ${on ? 'border-ink bg-ink text-cream' : 'border-line text-ink-soft'}`}>
+                          <button
+                            onClick={() => {
+                              setContactId(on ? null : p.contact_id)
+                              setEdited(false)
+                              setCopied(false)
+                            }}
+                          >
+                            {p.full_name}
+                          </button>
+                          <button
+                            aria-label={`Remove ${p.full_name}`}
+                            onClick={async () => {
+                              await api.deleteContact(p.contact_id)
+                              if (on) setContactId(null)
+                              load()
+                            }}
+                            className="opacity-60 transition hover:opacity-100"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </span>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {!contact && (
+                  <div className="mt-5">
+                    <label className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] text-ink-soft">
+                      Found someone?
+                      <input
+                        value={toName}
+                        onChange={(e) => nameThem(e.target.value)}
+                        placeholder="Their first name"
+                        autoComplete="off"
+                        className="h-10 w-44 rounded-xl border border-line bg-transparent px-3.5 text-[15px] text-ink outline-none transition placeholder:text-muted focus:border-ink/40"
+                      />
+                      {toName.trim().length >= 2 && !saving && (
+                        <span className="row-in inline-flex items-center gap-1.5 text-sm text-sage">
+                          <Check className="h-3.5 w-3.5" /> In your message
+                        </span>
+                      )}
+                    </label>
+                    {toName.trim().length >= 2 &&
+                      (saving ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault()
+                            savePerson()
+                          }}
+                          className="rise mt-3 flex flex-wrap gap-2"
+                        >
+                          <input required value={profileLink} onChange={(e) => setProfileLink(e.target.value)} placeholder="Paste their LinkedIn link" autoFocus className={`${input} h-10 min-w-0 flex-1 basis-56 py-0`} />
+                          <button disabled={busy} className={`${outline} h-10 px-4 text-sm`}>
+                            Save
+                          </button>
+                        </form>
+                      ) : (
+                        <button onClick={() => setSaving(true)} className={`${quiet} mt-3`}>
+                          Keep their profile with this job
+                        </button>
+                      ))}
+                  </div>
+                )}
+                <p className="mt-4 text-sm text-muted">We never make up names. You pick the real person.</p>
+              </Step>
+
               {/* 3 */}
               <Step n={3} state={state(2)} title="Send it" last>
                 <p className="mt-2 max-w-md text-[15px] leading-relaxed text-ink-soft">
@@ -644,7 +835,7 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                 <button
                   disabled={busy || gated || overLimit || body.length < 20}
                   onClick={() => save('sent')}
-                  className={`mt-4 flex ${state(2) === 'now' ? `${big} bg-sage text-cream hover:bg-sage/90` : outline}`}
+                  className={`mt-4 flex ${state(2) === 'now' ? `${big} halo halo-light bg-sage text-cream hover:bg-sage/90` : outline}`}
                 >
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} I sent it
                 </button>
@@ -675,7 +866,7 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                     <span className={`font-medium ${m.status === 'replied' ? 'text-sage' : m.status === 'sent' ? 'text-ink' : 'text-ink-soft'}`}>{STATUS_NAME[m.status]}</span>
                     <span className="text-ink-soft">{name || r?.label}</span>
                     <span className="text-muted">
-                      {m.channel === 'linkedin' ? 'LinkedIn' : 'Email'} · {ago(m.sent_at || m.created_at)}
+                      {[m.kind, m.channel === 'linkedin' ? 'LinkedIn' : 'Email', ago(m.sent_at || m.created_at)].filter(Boolean).join(' · ')}
                     </span>
                     <span className="ml-auto flex items-center gap-4">
                       {m.status === 'draft' && (
@@ -684,7 +875,15 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                         </button>
                       )}
                       {m.status === 'sent' && (
-                        <button onClick={() => api.setMessageStatus(m.message_id, 'replied').then(load)} className="text-sm font-medium text-sage transition hover:text-sage/80">
+                        <button
+                          onClick={() =>
+                            api.setMessageStatus(m.message_id, 'replied').then(() => {
+                              load()
+                              api.messageStats().then(setStats).catch(() => {})
+                            })
+                          }
+                          className="text-sm font-medium text-sage transition hover:text-sage/80"
+                        >
                           They replied
                         </button>
                       )}
@@ -731,6 +930,19 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
       </div>
       {fit && <TailorPanel jobId={jobId} onClose={() => setFit(false)} />}
     </Shell>
+  )
+}
+
+function RatioLine({ stats }: { stats: MessageStats | null }) {
+  const rows = (stats?.kinds ?? []).filter((k) => k.sent > 0 && k.kind !== 'Earlier notes')
+  if (!rows.length) return null
+  const ready = rows.filter((k) => k.sent >= 3).sort((a, b) => b.replied / b.sent - a.replied / a.sent || b.sent - a.sent)
+  const ahead = ready[0] && ready[0].replied > 0 ? ready[0] : null
+  return (
+    <p className="mt-1 text-sm text-muted">
+      {ahead ? <span className="text-sage">{ahead.kind} is ahead. </span> : null}
+      {rows.map((k) => `${k.kind}, ${k.replied} of ${k.sent}`).join(' · ')}
+    </p>
   )
 }
 
