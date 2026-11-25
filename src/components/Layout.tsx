@@ -9,10 +9,10 @@ import { signOut, useSession } from '../lib/auth'
 const REPO = 'https://github.com/hectorestrada911/database-class-project'
 
 const appLinks = [
-  { to: '/today', label: 'Today' },
-  { to: '/find', label: 'Search' },
-  { to: '/pipeline', label: 'Pipeline' },
-  { to: '/profile', label: 'Profile' },
+  { to: '/today', label: 'Jobs', hint: 'Roles to message' },
+  { to: '/find', label: 'Search', hint: 'Look up a title' },
+  { to: '/pipeline', label: 'Sent', hint: 'Notes you already sent' },
+  { to: '/profile', label: 'You', hint: 'Resume and password' },
 ]
 
 const projectLinks = [
@@ -74,37 +74,43 @@ export default function Layout() {
           <Link to="/" aria-label="Leadline home" className="shrink-0">
             <Logo compact />
           </Link>
-          <div className="flex items-center gap-0.5">
+          <div className="flex min-w-0 items-center gap-0.5">
             {appLinks.map((l) => (
               <NavLink
                 key={l.to}
                 to={l.to}
-                className={({ isActive }) => `h-8 items-center rounded-md px-2 text-sm transition sm:px-2.5 ${l.to === '/profile' ? 'hidden sm:inline-flex' : 'inline-flex'} ${isActive ? 'text-ink' : 'text-muted hover:text-ink'}`}
+                title={l.hint}
+                className={({ isActive }) => `inline-flex h-8 items-center rounded-md px-2 text-sm transition sm:px-2.5 ${isActive ? 'text-ink' : 'text-muted hover:text-ink'}`}
               >
                 {l.label}
               </NavLink>
             ))}
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            <div className="hidden sm:block">
+            <div className="hidden md:block">
               <ProjectMenu />
             </div>
             {session ? (
-              <button onClick={() => signOut()} className="hidden h-8 items-center rounded-md px-2 text-sm text-muted transition hover:text-ink sm:inline-flex">
-                Log out
-              </button>
+              <>
+                <span className="hidden max-w-36 truncate text-sm text-muted lg:inline" title={session.user.email ?? ''}>
+                  {session.user.email}
+                </span>
+                <button onClick={() => signOut()} className="inline-flex h-8 items-center rounded-md px-2 text-sm text-muted transition hover:text-ink">
+                  Log out
+                </button>
+                {pro ? (
+                  <button onClick={() => openPaywall('pricing')} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sage/30 bg-sage-soft px-3 text-sm font-medium text-sage">
+                    Pro
+                  </button>
+                ) : (
+                  <Link to="/today" className="inline-flex h-8 items-center whitespace-nowrap rounded-lg bg-ink px-3 text-sm font-medium text-cream transition hover:bg-ink/85">
+                    My jobs
+                  </Link>
+                )}
+              </>
             ) : (
-              <Link to="/today" className="hidden h-8 items-center rounded-md px-2 text-sm text-muted transition hover:text-ink sm:inline-flex">
+              <Link to="/login" className="inline-flex h-8 items-center whitespace-nowrap rounded-lg bg-ink px-3 text-sm font-medium text-cream transition hover:bg-ink/85">
                 Log in
-              </Link>
-            )}
-            {pro ? (
-              <button onClick={() => openPaywall('pricing')} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sage/30 bg-sage-soft px-3 text-sm font-medium text-sage">
-                Pro
-              </button>
-            ) : (
-              <Link to="/today" className="inline-flex h-8 items-center whitespace-nowrap rounded-lg bg-ink px-3 text-sm font-medium text-cream transition hover:bg-ink/85">
-                Get my ten
               </Link>
             )}
           </div>

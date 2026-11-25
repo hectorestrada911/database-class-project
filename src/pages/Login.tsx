@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { Navigate } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { btn, input } from '../components/ui'
 import { signIn, signUp, useSession } from '../lib/auth'
@@ -69,6 +70,8 @@ export function LoginForm({ onDone }: { onDone?: () => void }) {
 }
 
 export default function LoginPage() {
+  const { session, ready } = useSession()
+  if (ready && session) return <Navigate to="/today" replace />
   return (
     <div className="mx-auto max-w-3xl px-6 py-20">
       <LoginForm />
