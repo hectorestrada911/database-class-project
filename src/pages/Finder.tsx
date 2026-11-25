@@ -14,6 +14,7 @@ import {
   FREE_NOTES,
   FRESH_HOURS,
   PRO_PRICE,
+  OPEN_ACCESS,
   TESTING,
   hintSeen,
   levelPref,
@@ -46,7 +47,7 @@ function FreshLock({ jobs, role }: { jobs: JobResult[]; role: string }) {
 /** One line for the free notes. Hidden while every note is open for testing. */
 function NotesLine({ jobs, role }: { jobs: number; role: string }) {
   const { pro, left } = usePlan()
-  if (pro || TESTING) return null
+  if (pro || OPEN_ACCESS || TESTING) return null
   const rest = Math.max(0, jobs - FREE_NOTES)
   return (
     <p className="mt-5 text-sm text-muted">
@@ -68,7 +69,7 @@ function WebSearchCard({ role, level, onDone }: { role: string; level: Level; on
     ai.health().then((h) => setEnabled(h.openai))
   }, [])
 
-  const open = pro || TESTING
+  const open = pro || OPEN_ACCESS || TESTING
 
   async function go() {
     if (!open) return openPaywall('web')
@@ -136,7 +137,7 @@ export default function Finder() {
   }, [])
 
   const fresh = data ? data.results.filter((r) => r.hours_ago < FRESH_HOURS) : []
-  const showFresh = pro || TESTING
+  const showFresh = pro || OPEN_ACCESS || TESTING
   const locked = showFresh ? [] : fresh
   const visible = onePosting(data ? (showFresh ? data.results : data.results.filter((r) => r.hours_ago >= FRESH_HOURS)) : [])
 

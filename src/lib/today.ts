@@ -3,7 +3,7 @@
 import { reposts } from './companies'
 import { api, type JobResult, type Level } from './api'
 import { lastSearch } from './flow'
-import { FRESH_HOURS, TESTING } from './plan'
+import { FRESH_HOURS, OPEN_ACCESS, TESTING } from './plan'
 
 export const DAILY = 10
 
@@ -115,7 +115,7 @@ export async function pickToday(o: { role: string; level: Level; remote: boolean
   const location = (o.location ?? '').trim()
   const res = await api.search({ role: searchRole(o.role, o.level), resumeId: o.resumeId, level: o.level, remoteOnly: o.remote, maxAgeDays: maxAge, location })
   const open = res.results
-    .filter((r) => !reposts(r.company) && (o.pro || TESTING || r.hours_ago >= FRESH_HOURS))
+    .filter((r) => !reposts(r.company) && (o.pro || OPEN_ACCESS || TESTING || r.hours_ago >= FRESH_HOURS))
     .sort((a, b) => a.hours_ago - b.hours_ago)
   // A level that leaves nothing is a dead end. A city filter that leaves nothing stays empty.
   if (open.length === 0 && o.level !== 'any' && !location) return pickToday({ ...o, level: 'any' })
@@ -139,7 +139,7 @@ export async function pickToday(o: { role: string; level: Level; remote: boolean
     pro: o.pro,
     usedResume: res.search.used_resume,
     picks,
-    held: o.pro || TESTING ? 0 : res.results.length - open.length,
+    held: o.pro || OPEN_ACCESS || TESTING ? 0 : res.results.length - open.length,
     matched: res.results.length,
     maxAge,
     location,

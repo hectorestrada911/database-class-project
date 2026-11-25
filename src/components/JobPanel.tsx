@@ -7,7 +7,7 @@ import { captureTemplate, draftMessage, fillKeywords, googleXrayUrl, linkedinSea
 import { deleteVoice, saveVoice, setDefaultVoice, updateVoice, useVoices, VOICES, type Voice } from '../lib/voices'
 import { skillLabel } from '../lib/skills'
 import { GENERIC } from '../lib/tailor'
-import { TESTING, noteUnlocked, openPaywall, useFreeNote, usePlan } from '../lib/plan'
+import { OPEN_ACCESS, TESTING, noteUnlocked, openPaywall, useFreeNote, usePlan } from '../lib/plan'
 import { RESUME_URL } from '../lib/resume-link'
 import { lookupCounts, noteLookup, noteSent, useLookups } from '../lib/lookups'
 import TailorPanel from './TailorPanel'
@@ -78,6 +78,7 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
   const [justSent, setJustSent] = useState(false)
   const [again, setAgain] = useState(false)
   const [kept, setKept] = useState(false)
+  const [sendNote, setSendNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [adjust, setAdjust] = useState(false)
   const [about, setAbout] = useState(false)
@@ -315,6 +316,7 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
   async function save(status: MessageStatus) {
     if (!role) return
     setBusy(true)
+    setSendNote('')
     try {
       await api.saveMessage({ jobId, roleId: role.contact_role_id, contactId: contact?.contact_id ?? null, channel, subject: channel === 'email' ? subject : null, body, status, kind: voice.name })
       if (status !== 'draft') {
@@ -324,8 +326,11 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
         if (channel === 'linkedin') noteSent({ jobId, company: job.company, role: role.label, name: theirName })
       }
       await load()
+      api.messageStats().then(setStats).catch(() => {})
     } catch (e) {
-      setError((e as Error).message)
+      const message = (e as Error).message
+      if (/20 messages/i.test(message)) setSendNote('You can send 20 messages a day. Try again tomorrow.')
+      else setError(message)
     } finally {
       setBusy(false)
     }
@@ -387,7 +392,24 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
               <ExternalLink className="h-4 w-4" /> See the posting
             </a>
             <CopyLink url={job.url} className={quiet} label="Copy its link" />
+            {d.stage === 'applied' ? (
+              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-sage">
+                <Check className="h-4 w-4" /> Applied
+              </span>
+            ) : sent ? (
+              <button onClick={() => setStage('applied')} className={quiet}>
+                I applied
+              </button>
+            ) : null}
           </p>
+          {sendNote && <p className="mt-3 text-sm text-red-400">{sendNote}</p>}
+          {stats?.allowance && (
+            <p className="mt-3 text-sm text-muted">
+              {stats.allowance.unlimited
+                ? 'No daily limit on this account.'
+                : `${stats.allowance.sent_today} of ${stats.allowance.limit} messages sent today.`}
+            </p>
+          )}
           {reach.looked > 0 && (
             <p className="mt-3 text-sm text-muted">
               <span className="text-ink">{reach.looked}</span> searched on LinkedIn. <span className="text-ink">{reach.sent}</span> {reach.sent === 1 ? 'message' : 'messages'} marked sent.
@@ -615,7 +637,7 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                         and the message says who you are.
                       </p>
                     )}
-                    {!plan.pro && !TESTING && (
+                    {!plan.pro && !OPEN_ACCESS && !TESTING && (
                       <button onClick={() => openPaywall('pricing')} className="mt-3 block text-sm text-muted hover:text-ink">
                         {plan.left === 0 ? 'Last free note.' : `${plan.left} free ${plan.left === 1 ? 'note' : 'notes'} left.`}
                       </button>
@@ -629,7 +651,7 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                               <button
                                 key={c}
                                 onClick={() => {
-                                  if (c === 'email' && !plan.pro && !TESTING) return openPaywall('email')
+                                  if (c === 'email' && !plan.pro && !OPEN_ACCESS && !TESTING) return openPaywall('email')
                                   setChannel(c)
                                   setEdited(false)
                                   setCopied(false)
@@ -638,7 +660,7 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                               >
                                 {c === 'linkedin' ? <Linkedin className="h-3.5 w-3.5" /> : <Mail className="h-3.5 w-3.5" />}
                                 {c === 'linkedin' ? 'LinkedIn' : 'Email'}
-                                {c === 'email' && !plan.pro && !TESTING && <Lock className="h-3 w-3" />}
+                                {c === 'email' && !plan.pro && !OPEN_ACCESS && !TESTING && <Lock className="h-3 w-3" />}
                               </button>
                             ))}
                           </div>
@@ -694,14 +716,14 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                             </button>
                           )}
                           <button
-                            onClick={() => (plan.pro ? rewriteWithAI() : openPaywall('ai'))}
-                            disabled={plan.pro && (!aiOn || aiBusy)}
-                            title={plan.pro && !aiOn ? 'Add OPENAI_API_KEY to .env to turn this on' : 'Rewrites using the job description and your profile'}
+                            onClick={() => (plan.pro || OPEN_ACCESS ? rewriteWithAI() : openPaywall('ai'))}
+                            disabled={(plan.pro || OPEN_ACCESS) && (!aiOn || aiBusy)}
+                            title={(plan.pro || OPEN_ACCESS) && !aiOn ? 'Add OPENAI_API_KEY to .env to turn this on' : 'Rewrites using the job description and your profile'}
                             className={`${quiet} disabled:opacity-40`}
                           >
                             {aiBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                             {aiBusy ? 'Writing' : 'Reword with AI'}
-                            {!plan.pro && <span className="text-xs text-muted">Pro</span>}
+                            {!plan.pro && !OPEN_ACCESS && <span className="text-xs text-muted">Pro</span>}
                           </button>
                           <button disabled={busy || overLimit || body.length < 20} onClick={() => save('draft')} className={`${quiet} disabled:opacity-40`}>
                             Save for later

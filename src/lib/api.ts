@@ -51,6 +51,7 @@ export interface Message { message_id: number; contact_role_id: number; contact_
 export interface MessageStats {
   kinds: { kind: string; sent: number; replied: number }[]
   waiting: { message_id: number; job_id: number; kind: string | null; sent_at: string; title: string; company: string; name: string | null }[]
+  allowance: { limit: number | null; sent_today: number; unlimited: boolean }
 }
 
 export interface JobDetail {

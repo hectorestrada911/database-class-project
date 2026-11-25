@@ -38,16 +38,17 @@ export default function PipelinePage() {
     { label: 'In pipeline', value: p?.jobs.length ?? 0 },
     { label: 'Messages sent', value: funnel?.sent ?? 0 },
     { label: 'Replies', value: funnel?.replied ?? 0 },
+    { label: 'Applied', value: p?.stages.find((s) => s.stage === 'applied')?.jobs ?? 0 },
     { label: 'Reply rate', value: funnel?.reply_rate != null ? `${funnel.reply_rate}%` : '–' },
   ]
 
   return (
     <div className="mx-auto max-w-7xl px-5">
       <PageHeader eyebrow="Pipeline" title="Every job you're chasing, in one place.">
-        Sending a message moves a job to Messaged automatically. Drag nothing, just pick the stage.
+        Sending a message moves a job to Messaged. Mark I applied when you submit it. Interview and Offer are the next stages.
       </PageHeader>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
         {stats.map((s) => (
           <div key={s.label} className="rounded-xl border border-line bg-paper p-5">
             <p className="font-serif text-4xl tabular-nums">{s.value}</p>

@@ -4,7 +4,7 @@ import { ArrowUp, Check, Copy, Download, FileUp, Loader2, Plus, Sparkles, X } fr
 import { btn } from './ui'
 import { ai, api, type JobDetail } from '../lib/api'
 import { localResume, uploadResume, type LocalResume } from '../lib/flow'
-import { openPaywall, usePlan } from '../lib/plan'
+import { OPEN_ACCESS, openPaywall, usePlan } from '../lib/plan'
 import { applyRewrite, emphasize, parseResume, readable, rewriteInput, tailor, toText, type Resume, type Rewrite } from '../lib/tailor'
 import { knownSkills } from '../lib/today'
 
@@ -234,7 +234,7 @@ export default function TailorPanel({ jobId, onClose }: { jobId: number; onClose
 
   async function reword() {
     if (!fitted || !d) return
-    if (!plan.pro) return openPaywall('ai')
+    if (!plan.pro && !OPEN_ACCESS) return openPaywall('ai')
     setAiBusy(true)
     setAiNote('')
     try {
@@ -365,7 +365,7 @@ export default function TailorPanel({ jobId, onClose }: { jobId: number; onClose
               <button onClick={reword} disabled={aiBusy || (plan.pro && !aiOn)} className="mt-3 inline-flex h-9 items-center gap-2 text-sm text-ink-soft transition hover:text-ink disabled:opacity-50">
                 {aiBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
                 {aiBusy ? 'Rewording, about half a minute…' : 'Reword my lines for this job'}
-                {!plan.pro && <span className="rounded-md border border-line px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">Pro</span>}
+                {!plan.pro && !OPEN_ACCESS && <span className="rounded-md border border-line px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">Pro</span>}
               </button>
               {aiNote && <p className="mt-1 text-xs text-muted">{aiNote}</p>}
 

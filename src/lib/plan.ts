@@ -6,8 +6,11 @@ import { useEffect, useReducer } from 'react'
 export const FREE_NOTES = 3
 export const PRO_PRICE = '$12'
 
-/** Testing build: every note is open, and lists include jobs posted today. Flip off before launch. */
-export const TESTING = true
+/** Testers get the product. Sending is capped in the database, not in this flag. */
+export const OPEN_ACCESS = true
+
+/** Kept so older saved lists are not rebuilt on every visit. */
+export const TESTING = false
 
 const PLAN_KEY = 'leadline.plan'
 const NOTES_KEY = 'leadline.notes'
@@ -45,14 +48,14 @@ export const notesUsed = () => usedJobs().length
 
 /** A job's note is open if you're Pro, already opened it, or still have free notes. */
 export function noteUnlocked(jobId: number) {
-  if (TESTING) return true
+  if (OPEN_ACCESS || TESTING) return true
   const u = usedJobs()
   return isPro() || u.includes(jobId) || u.length < FREE_NOTES
 }
 
 /** Counts a free note the first time a job's note is shown. */
 export function useFreeNote(jobId: number) {
-  if (TESTING) return
+  if (OPEN_ACCESS || TESTING) return
   const u = usedJobs()
   if (isPro() || u.includes(jobId) || u.length >= FREE_NOTES) return
   u.push(jobId)
