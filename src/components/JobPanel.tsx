@@ -74,6 +74,10 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
   const [body, setBody] = useState('')
   const [edited, setEdited] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [copiedWhich, setCopiedWhich] = useState<'note' | 'message' | ''>('')
+  const [followUp, setFollowUp] = useState('')
+  const [followEdited, setFollowEdited] = useState(false)
+  const follow = useRef<HTMLTextAreaElement>(null)
   const [found, setFound] = useState(false)
   const [justSent, setJustSent] = useState(false)
   const [again, setAgain] = useState(false)
@@ -87,6 +91,7 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
   const [aiBusy, setAiBusy] = useState(false)
   const [aiNote, setAiNote] = useState('')
   const [fit, setFit] = useState(false)
+  const [sendAs, setSendAs] = useState<'note' | 'message'>('message')
   const [withLink, setWithLink] = useState(true)
   const [withResume, setWithResume] = useState(true)
   const [stats, setStats] = useState<MessageStats | null>(null)
@@ -128,7 +133,9 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
     setProfileLink('')
     setSaving(false)
     setEdited(false)
+    setFollowEdited(false)
     setCopied(false)
+    setCopiedWhich('')
     setFound(false)
     setJustSent(false)
     setAgain(false)
@@ -177,7 +184,8 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
       setBody(draft.body)
       setSubject(draft.subject ?? '')
     }
-  }, [draft, edited])
+    if (draft && !followEdited) setFollowUp(draft.followUp ?? '')
+  }, [draft, edited, followEdited])
 
   // The first free notes are counted the moment a job's note is shown.
   useEffect(() => {
@@ -191,11 +199,12 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
 
   // The note is as tall as what it says, so there is never a box to scroll inside.
   useLayoutEffect(() => {
-    const el = note.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight + 2}px`
-  }, [body, channel, gated, working, again, d])
+    for (const el of [note.current, follow.current]) {
+      if (!el) continue
+      el.style.height = 'auto'
+      el.style.height = `${el.scrollHeight + 2}px`
+    }
+  }, [body, followUp, channel, gated, working, again, d])
 
   if (error)
     return (
@@ -225,7 +234,7 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
   const job = d.job
   const roles = d.roles ?? []
   const keywords = role ? fillKeywords(role.search_keywords, { company: job.company, role: rt.role, team: rt.team, school: me.school }) : ''
-  const overLimit = channel === 'linkedin' && body.length > 300
+  const overLimit = channel === 'linkedin' && sendAs === 'note' && body.length > 300
   const people = d.contacts.filter((c) => c.contact_role_id === roleId)
   const whoLower = theirName || (role?.label || 'them').toLowerCase()
   const linkedinHref = contact?.linkedin_url || linkedinSearchUrl(keywords)
@@ -287,9 +296,11 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
     }
   }
 
-  async function copy() {
-    await copyText(channel === 'email' && subject ? `Subject: ${subject}\n\n${body}` : body)
+  async function copy(which: 'note' | 'message' = 'note') {
+    const text = which === 'message' ? followUp : channel === 'email' && subject ? `Subject: ${subject}\n\n${body}` : body
+    await copyText(text)
     setCopied(true)
+    setCopiedWhich(which)
   }
 
   function keep() {
@@ -498,9 +509,14 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                   className="mt-4 block w-full resize-none overflow-hidden rounded-2xl border border-line bg-paper px-5 py-4 text-[17px] leading-[1.6] text-ink outline-none transition focus:border-ink/40"
                 />
                 <div className="mt-4 flex flex-wrap items-center gap-3">
-                  <button onClick={copy} className={copied ? outline : `${solid} halo`}>
-                    {copied ? <Check className="check-in h-4 w-4 text-sage" /> : <Copy className="h-4 w-4" />} {copied ? 'Copied' : 'Copy message'}
+                  <button onClick={() => copy('note')} className={copiedWhich === 'note' ? outline : `${solid} halo`}>
+                    {copiedWhich === 'note' ? <Check className="check-in h-4 w-4 text-sage" /> : <Copy className="h-4 w-4" />} {copiedWhich === 'note' ? 'Copied' : 'Copy note'}
                   </button>
+                  {channel === 'linkedin' && followUp && (
+                    <button onClick={() => copy('message')} className={outline}>
+                      {copiedWhich === 'message' ? <Check className="check-in h-4 w-4 text-sage" /> : <Copy className="h-4 w-4" />} {copiedWhich === 'message' ? 'Copied' : 'Copy message'}
+                    </button>
+                  )}
                   <button disabled={busy || overLimit || body.length < 20} onClick={() => save('sent')} className={outline}>
                     {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} I sent this one too
                   </button>
@@ -544,21 +560,6 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                   </div>
                 ) : (
                   <>
-                    <textarea
-                      ref={note}
-                      value={body}
-                      onChange={(e) => {
-                        setBody(e.target.value)
-                        setEdited(true)
-                        setKept(false)
-                        setCopied(false)
-                      }}
-                      rows={3}
-                      spellCheck
-                      aria-label="Your message"
-                      className="mt-4 block w-full resize-none overflow-hidden rounded-2xl border border-line bg-paper px-5 py-4 text-[17px] leading-[1.6] text-ink outline-none transition focus:border-ink/40"
-                    />
-
                     <div className="mt-4 flex flex-wrap items-center gap-2">
                       {voiceList.map((v) => {
                         const on = v.id === voice.id
@@ -569,7 +570,9 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                                 if (v.id === voice.id) return
                                 setDefaultVoice(v.id)
                                 setEdited(false)
+                                setFollowEdited(false)
                                 setCopied(false)
+                                setCopiedWhich('')
                               }}
                               className={v.custom ? 'pl-3.5 pr-1.5' : 'px-3.5'}
                             >
@@ -581,6 +584,7 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                                 onClick={() => {
                                   deleteVoice(v.id)
                                   setEdited(false)
+                                  setFollowEdited(false)
                                   setCopied(false)
                                 }}
                                 className="pr-2.5 opacity-60 transition hover:opacity-100"
@@ -593,11 +597,49 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                       })}
                     </div>
                     <p className="mt-2 text-sm text-muted">Every note starts with {voice.name}.</p>
+
+                    {channel === 'linkedin' && (
+                      <div className="mt-5 flex gap-2">
+                        {(['message', 'note'] as const).map((kind) => (
+                          <button key={kind} onClick={() => setSendAs(kind)} className={seg(sendAs === kind)}>
+                            {kind === 'message' ? 'Message' : 'Note'}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <p className="mt-3 text-sm text-muted">
+                      {channel !== 'linkedin'
+                        ? 'Paste this into the email.'
+                        : sendAs === 'message'
+                          ? 'This stays in the chat, so they can read the role and your resume later. Use it if you are already connected, or right after they accept.'
+                          : 'For Connect, then Add a note. They see it on the invite. It does not stay after they accept.'}
+                    </p>
+                    <textarea
+                      ref={sendAs === 'note' || channel !== 'linkedin' ? note : follow}
+                      value={sendAs === 'note' || channel !== 'linkedin' ? body : followUp}
+                      onChange={(e) => {
+                        if (sendAs === 'note' || channel !== 'linkedin') {
+                          setBody(e.target.value)
+                          setEdited(true)
+                        } else {
+                          setFollowUp(e.target.value)
+                          setFollowEdited(true)
+                        }
+                        setKept(false)
+                        setCopied(false)
+                        setCopiedWhich('')
+                      }}
+                      rows={sendAs === 'message' && channel === 'linkedin' ? 5 : 3}
+                      spellCheck
+                      aria-label={sendAs === 'message' ? 'Message that stays in the chat' : 'Connection note'}
+                      className="mt-3 block w-full resize-none overflow-hidden rounded-2xl border border-line bg-paper px-5 py-4 text-[17px] leading-[1.6] text-ink outline-none transition focus:border-ink/40"
+                    />
                     <RatioLine stats={stats} />
 
                     <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-                      <button onClick={copy} className={state(0) === 'now' ? `${solid} halo` : outline}>
-                        {copied ? <Check className="check-in h-4 w-4 text-sage" /> : <Copy className="h-4 w-4" />} {copied ? 'Copied' : 'Copy message'}
+                      <button onClick={() => copy(channel === 'linkedin' && sendAs === 'message' ? 'message' : 'note')} className={state(0) === 'now' ? `${solid} halo` : outline}>
+                        {copied ? <Check className="check-in h-4 w-4 text-sage" /> : <Copy className="h-4 w-4" />}{' '}
+                        {copied ? 'Copied' : channel === 'linkedin' && sendAs === 'message' ? 'Copy message' : channel === 'linkedin' ? 'Copy note' : 'Copy message'}
                       </button>
                       {(edited || kept) && (
                         <button onClick={keep} className={outline}>
@@ -617,9 +659,9 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
                         />
                         Resume
                       </label>
-                      {channel === 'linkedin' && (
+                      {channel === 'linkedin' && sendAs === 'note' && (
                         <span className={`text-sm tabular-nums ${overLimit ? 'font-medium text-red-400' : 'text-muted'}`}>
-                          {body.length} / 300{overLimit && '. Too long for LinkedIn'}
+                          {body.length} / 300{overLimit && '. Too long for a note'}
                         </span>
                       )}
                       <button onClick={() => setAdjust(!adjust)} aria-expanded={adjust} className={`${quiet} ml-auto`}>
@@ -854,7 +896,11 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
               {/* 3 */}
               <Step n={3} state={state(2)} title="Send it" last>
                 <p className="mt-2 max-w-md text-[15px] leading-relaxed text-ink-soft">
-                  {channel === 'linkedin' ? 'On their profile, press Connect, then Add a note, and paste. Then tell us.' : 'Paste it into an email to them and send. Then tell us.'}
+                  {channel === 'linkedin'
+                    ? sendAs === 'message'
+                      ? 'On their profile, press Message and paste. This one stays in the chat. Then tell us.'
+                      : 'On their profile, press Connect, then Add a note, and paste. Then tell us.'
+                    : 'Paste it into an email to them and send. Then tell us.'}
                 </p>
                 {channel === 'email' && (
                   <a href={`mailto:${contact?.email ?? ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`} className={`${quiet} mt-3`}>

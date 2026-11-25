@@ -15,17 +15,41 @@ export const VOICES: Voice[] = [
   {
     id: 'refer',
     name: 'Refer me',
-    ask: 'Any chance you could refer me?',
+    ask: 'Would you look at my resume and refer me if it seems like a fit?',
   },
   {
     id: 'who',
     name: 'You do this?',
-    ask: 'Is this the kind of work you do?',
+    ask: 'Is this the kind of work you actually do?',
   },
   {
     id: 'fit',
     name: 'You hiring?',
-    ask: 'Are you the one hiring for this?',
+    ask: 'Are you the one hiring for this, or is there someone better to ask?',
+  },
+  {
+    id: 'there',
+    name: "You're there",
+    ask: '',
+    template: "{hey} I saw you're at {company}. I already applied for the {title} role. Would you look at my resume and refer me if it seems like a fit?",
+  },
+  {
+    id: 'working',
+    name: 'Working there',
+    ask: '',
+    template: "{hey} I saw you're working at {company}. I already applied for the {title} role. Would you refer me if the resume looks right? A tip works too.",
+  },
+  {
+    id: 'resume',
+    name: 'My resume',
+    ask: '',
+    template: '{hey} I applied for the {title} role at {company}. Would you have a chance to look at my resume and refer me if it seems like a fit?',
+  },
+  {
+    id: 'tips',
+    name: 'Any tips?',
+    ask: '',
+    template: "{hey} I applied for the {title} role at {company}. A referral would mean a lot if the resume looks right. If you'd rather just give a tip, that works too.",
   },
 ]
 

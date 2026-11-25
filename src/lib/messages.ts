@@ -21,12 +21,12 @@ export interface MessageInput {
   template?: string
 }
 
-export interface Draft { subject: string | null; body: string }
+export interface Draft { subject: string | null; body: string; /** The LinkedIn message that stays in the chat after they accept. */ followUp?: string }
 
 const LINKEDIN_LIMIT = 300
 
 /** Easy to answer, specific, and it lets them help without taking the decision on. */
-const REFERRAL = 'Any chance you could refer me?'
+const REFERRAL = 'Would you look at my resume and refer me if it seems like a fit?'
 
 const first = (name: string) => name.trim().split(/\s+/)[0] || ''
 const clean = (s: string) => s.replace(/\s*[—–]\s*/g, ', ').replace(/\s+([,.])/g, '$1').replace(/ {2,}/g, ' ').trim()
@@ -186,8 +186,28 @@ function email(i: MessageInput): Draft {
   return { subject: clean(subject), body: lines.map((l) => (l && !l.includes('://') ? clean(l) : l)).join('\n') }
 }
 
+/**
+ * The message they can still open after accepting. A connection note does not
+ * stay in the chat, so the role and the resume live here.
+ */
+function keepMessage(i: MessageInput): string {
+  const hey = i.contactName ? `Hey ${first(i.contactName)}!` : 'Hey!'
+  const title = shortTitle(i.jobTitle)
+  const question = i.ask || REFERRAL
+  const who = schoolLine(i)
+  const core = i.template
+    ? clean(fill(i.template, { ...i, link: '', resume: '' }))
+    : clean(`${hey} I already applied for the ${title} role at ${i.company}. ${who} ${question}`)
+  const lines = [core]
+  if (i.link) lines.push(`The role: ${i.link}`)
+  if (i.resume) lines.push(`My resume: ${i.resume}`)
+  return lines.join('\n\n')
+}
+
 export function draftMessage(i: MessageInput): Draft {
-  return i.channel === 'linkedin' ? { subject: null, body: linkedin(i) } : email(i)
+  if (i.channel !== 'linkedin') return email(i)
+  // The connect box is short, and the note usually disappears once they accept.
+  return { subject: null, body: linkedin({ ...i, link: '', resume: '' }), followUp: keepMessage(i) }
 }
 
 export function linkedinSearchUrl(keywords: string): string {
