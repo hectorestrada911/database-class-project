@@ -71,7 +71,7 @@ export function LoginForm({ onDone }: { onDone?: () => void }) {
 
 export default function LoginPage() {
   const { session, ready } = useSession()
-  if (ready && session) return <Navigate to="/today" replace />
+  if (ready && session) return <Navigate to="/" replace />
   return (
     <div className="mx-auto max-w-3xl px-6 py-20">
       <LoginForm />

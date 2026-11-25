@@ -103,8 +103,8 @@ export default function Layout() {
                     Pro
                   </button>
                 ) : (
-                  <Link to="/today" className="inline-flex h-8 items-center whitespace-nowrap rounded-lg bg-ink px-3 text-sm font-medium text-cream transition hover:bg-ink/85">
-                    My jobs
+                  <Link to="/" className="inline-flex h-8 items-center whitespace-nowrap rounded-lg bg-ink px-3 text-sm font-medium text-cream transition hover:bg-ink/85">
+                    Find a match
                   </Link>
                 )}
               </>

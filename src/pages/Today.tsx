@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Check, FileUp, Loader2, Paperclip, Search } from 'lucide-react'
+import { FIELDS } from '../components/FieldHero'
 import JobPanel from '../components/JobPanel'
 import JobRow from '../components/JobRow'
 import { LevelQuestion, Narrowing } from '../components/Narrowing'
@@ -322,7 +323,14 @@ export default function Today() {
         <h1 className="rise mt-2 font-serif text-5xl leading-[1.02] sm:text-6xl">
           Ten jobs a day. <em>Picked for you.</em>
         </h1>
-        <p className="rise rise-1 mt-5 text-[17px] leading-relaxed text-ink-soft">Give us your resume or a job title. That's all we need.</p>
+        <p className="rise rise-1 mt-5 text-[17px] leading-relaxed text-ink-soft">Pick a field. We'll find roles that match.</p>
+        <div className="rise rise-1 mt-6 flex flex-wrap gap-2">
+          {FIELDS.map((f) => (
+            <button key={f.id} type="button" onClick={() => start(f.query, resumeId)} className={pill(false)}>
+              {f.label}
+            </button>
+          ))}
+        </div>
 
         <div className="rise rise-2 mt-9">
           <ResumeDrop onFile={onFile} busy={uploading} />

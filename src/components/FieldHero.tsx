@@ -13,7 +13,7 @@ import { setLevelPref } from '../lib/plan'
  * syntax the job search uses, so the count here is what a search would find;
  * `role` is what "Get my ten" searches for.
  */
-const FIELDS = [
+export const FIELDS = [
   { id: 'software', label: 'Software', role: 'software engineer', query: 'software or backend or frontend or "full stack"' },
   { id: 'python', label: 'Python', role: 'python', query: '"python"' },
   {
