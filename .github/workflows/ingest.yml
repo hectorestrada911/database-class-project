@@ -2,13 +2,14 @@ name: Refresh jobs
 
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    # Every three hours. The previous six-hour run never started: the database secret was empty.
+    - cron: "17 */3 * * *"
   workflow_dispatch:
 
 jobs:
   ingest:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
