@@ -321,9 +321,9 @@ export default function Today() {
       <div className="mx-auto max-w-2xl px-6 pb-10 pt-20 sm:pt-24">
         <p className="rise text-sm text-muted">{dateLabel()}</p>
         <h1 className="rise mt-2 font-serif text-5xl leading-[1.02] sm:text-6xl">
-          Ten jobs a day. <em>Picked for you.</em>
+          Message my daily 10.
         </h1>
-        <p className="rise rise-1 mt-5 text-[17px] leading-relaxed text-ink-soft">Pick a field. We'll find roles that match.</p>
+        <p className="rise rise-1 mt-5 text-[17px] leading-relaxed text-ink-soft">Pick a field. Each role comes with the recruiter, and a note that asks for a referral.</p>
         <div className="rise rise-1 mt-6 flex flex-wrap gap-2">
           {FIELDS.map((f) => (
             <button key={f.id} type="button" onClick={() => start(f.query, resumeId)} className={pill(false)}>
@@ -346,7 +346,7 @@ export default function Today() {
           >
             <input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Type a job, or paste its link" aria-label="Job title or link" className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted" />
             <button type="submit" disabled={busy || role.trim().length < 2} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-ink px-4 text-sm font-medium text-cream transition hover:bg-ink/85 disabled:opacity-40">
-              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowRight className="h-3.5 w-3.5" />} {jobLink(role) ? 'Open' : 'Get my ten'}
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowRight className="h-3.5 w-3.5" />} {jobLink(role) ? 'Open' : 'Message my daily 10'}
             </button>
           </form>
           {error && <p className="mt-3 text-sm text-red-400">{error}</p>}

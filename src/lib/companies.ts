@@ -122,10 +122,20 @@ export const KNOWN_KEYS = KNOWN.map(([key]) => key)
 /** The well-known company this board name belongs to, or null. */
 export const known = (name: string): string | null => entry(name)?.[1] ?? null
 
+/** Icons we ship, so the first screen does not wait on another site. */
+const MARKED = new Set([
+  'openai', 'stripe', 'anthropic', 'figma', 'notion', 'databricks', 'snowflake', 'cloudflare', 'plaid', 'cohere',
+  'airbnb', 'ramp', 'discord', 'spotify', 'pinterest', 'lyrahealth', 'colorhealth', 'abridge', 'whoop', 'benchling',
+  'veeva', 'brex', 'coinbase', 'robinhood', 'reddit',
+])
+
 /** That company's icon, or null when we don't know its site. */
 export function logo(name: string): string | null {
-  const domain = entry(name)?.[2]
-  return domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=64` : null
+  const hit = entry(name)
+  if (!hit) return null
+  const [key, , domain] = hit
+  if (MARKED.has(key)) return `/marks/${key}.png`
+  return `https://www.google.com/s2/favicons?domain=${domain}&sz=128`
 }
 
 /** Boards that repost other companies' jobs. There is nobody there to message about the role. */

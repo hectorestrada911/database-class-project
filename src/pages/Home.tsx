@@ -36,17 +36,32 @@ function useTyped(target: string, ms = 38) {
   return s
 }
 
+/** On screen before any job loads. The companies are real. The note is the product's, with no person named. */
+const SAMPLES: { company: string; title: string; place: string; who: string }[] = [
+  { company: 'OpenAI', title: 'Member of Technical Staff', place: 'San Francisco', who: 'Technical Recruiter' },
+  { company: 'Stripe', title: 'Software Engineer', place: 'New York', who: 'University Recruiter' },
+  { company: 'Anthropic', title: 'Research Engineer', place: 'San Francisco', who: 'Hiring Manager' },
+  { company: 'Figma', title: 'Product Designer', place: 'New York', who: 'Technical Recruiter' },
+  { company: 'Notion', title: 'Product Manager', place: 'Remote', who: 'University Recruiter' },
+  { company: 'Databricks', title: 'Data Scientist', place: 'Mountain View', who: 'Hiring Manager' },
+]
+
+function sampleNote(s: (typeof SAMPLES)[number]) {
+  return `Hey! I applied for the ${s.title} role at ${s.company}. Any chance you could refer me?`
+}
+
 /**
  * A note to the recruiter of a real posting, writing itself, then the next
- * posting's. The company, the role and the skills are live data; the person
- * is never named, because we never invent one.
+ * posting's. Until that posting arrives, a famous company holds the spot.
+ * The person is never named, because we never invent one.
  */
 function Note({ jobs, details }: { jobs: Latest; details: Record<number, JobDetail> }) {
   const ready = useMemo(() => jobs.filter((j) => details[j.job_id]), [jobs, details])
   const [at, setAt] = useState(0)
-  const job = ready[at % Math.max(1, ready.length)]
+  const job = ready.length ? ready[at % ready.length] : undefined
   const d = job ? details[job.job_id] : undefined
-  const to = d?.roles?.[0]?.label ?? 'Technical Recruiter'
+  const sample = SAMPLES[at % SAMPLES.length]
+  const to = d?.roles?.[0]?.label ?? sample.who
   const voice = currentVoice()
   const note = useMemo(
     () =>
@@ -64,8 +79,8 @@ function Note({ jobs, details }: { jobs: Latest; details: Record<number, JobDeta
             ask: voice.ask || undefined,
             template: voice.template,
           }).body
-        : '',
-    [job, d, to, voice],
+        : sampleNote(sample),
+    [job, d, to, voice, sample],
   )
   const typed = useTyped(still ? '' : note, 17)
   const shown = still ? note : typed
@@ -79,15 +94,11 @@ function Note({ jobs, details }: { jobs: Latest; details: Record<number, JobDeta
 
   return (
     <div aria-hidden className="min-w-0 select-none">
-      <p key={job?.job_id ?? 0} className="row-in flex h-9 items-center gap-3 text-[15px] text-ink-soft">
-        {job && (
-          <>
-            <CompanyIcon name={job.company} className="h-9 w-9 rounded-[10px]" />
-            <span className="truncate">
-              To the {to.toLowerCase()} at <span className="text-ink">{brand(job.company)}</span>
-            </span>
-          </>
-        )}
+      <p key={job?.job_id ?? sample.company} className="row-in flex h-9 items-center gap-3 text-[15px] text-ink-soft">
+        <CompanyIcon name={job ? job.company : sample.company} className="h-9 w-9 rounded-[10px]" />
+        <span className="truncate">
+          To the {to.toLowerCase()} at <span className="text-ink">{job ? brand(job.company) : sample.company}</span>
+        </span>
       </p>
       <p className="mt-6 min-h-[15rem] font-serif text-[1.35rem] leading-[1.34] text-ink sm:min-h-[17rem] sm:text-[1.8rem]">
         {shown}
@@ -218,14 +229,33 @@ function Waiting({ jobs, details }: { jobs: Latest; details: Record<number, JobD
 
   useEffect(() => setCopied(false), [job?.job_id])
 
-  if (!three.length)
+  if (!three.length) {
+    const rows = SAMPLES.slice(0, 3)
+    const shown = rows[0]
     return (
-      <div className="mt-12 space-y-4">
-        <div className="skeleton h-14 rounded-xl" />
-        <div className="skeleton h-14 rounded-xl" />
-        <div className="skeleton h-14 rounded-xl" />
+      <div className="mt-12 grid grid-cols-1 items-start gap-x-16 gap-y-10 lg:grid-cols-2">
+        <ul aria-hidden className="divide-y divide-line border-y border-line">
+          {rows.map((s, i) => (
+            <li key={s.company} className="flex items-center gap-4 py-4">
+              <CompanyIcon name={s.company} className="h-11 w-11 rounded-xl" />
+              <span className="min-w-0 flex-1">
+                <span className={`block truncate text-[17px] font-medium ${i === 0 ? 'text-ink' : 'text-ink-soft'}`}>{s.title}</span>
+                <span className="block truncate text-sm text-muted">
+                  {s.company} · {s.place}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="min-w-0">
+          <p className="text-[15px] text-ink-soft">
+            To the {shown.who.toLowerCase()} at <span className="text-ink">{shown.company}</span>
+          </p>
+          <p className="mt-5 font-serif text-[1.35rem] leading-[1.4] text-ink sm:text-[1.55rem]">{sampleNote(shown)}</p>
+        </div>
       </div>
     )
+  }
 
   return (
     <div className="mt-12 grid grid-cols-1 items-start gap-x-16 gap-y-10 lg:grid-cols-2">
@@ -399,10 +429,22 @@ export default function Home() {
           <h2 className={h2}>
             Who to message. <em>What to say.</em>
           </h2>
-          <p className={lead}>Click any job. The note to its recruiter is already written.</p>
+          <p className={lead}>The note is already written. It asks them to refer you.</p>
           <Link to="/today" className={`${more} mt-7`}>
-            Get my ten <ArrowRight className="h-4 w-4" />
+            Message my daily 10 <ArrowRight className="h-4 w-4" />
           </Link>
+          <dl className="mt-12 grid grid-cols-3 gap-4">
+            {[
+              ['10', 'messages a day'],
+              ['1', 'recruiter per role'],
+              ['Referral', 'what the note asks'],
+            ].map(([n, t]) => (
+              <div key={t}>
+                <dd className="font-serif text-3xl leading-none sm:text-4xl">{n}</dd>
+                <dt className="mt-2 text-sm text-muted">{t}</dt>
+              </div>
+            ))}
+          </dl>
         </div>
         <Note jobs={ten} details={details} />
       </Reveal>
@@ -426,7 +468,7 @@ export default function Home() {
         <h2 className={h2}>Free to start.</h2>
         <dl className="mt-10 divide-y divide-line border-y border-line">
           {[
-            ['Free', '$0', `Ten jobs a day, who to message, a fitted resume, ${FREE_NOTES} notes.`],
+            ['Free', '$0', `Your daily 10, the recruiter, a note that asks for a referral, ${FREE_NOTES} notes.`],
             ['Pro', `${PRO_PRICE} / month`, 'Jobs the day they post. A note for every job. AI rewording.'],
             ['Campus', '$4 / student', 'Pro for a whole school.'],
           ].map(([name, price, note]) => (

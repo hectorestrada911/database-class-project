@@ -125,7 +125,7 @@ export default function Layout() {
         <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:grid-cols-[2fr_1fr_1fr]">
           <div>
             <Logo />
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">Ten fresh jobs a day, the person to message at each, and your resume fitted to the job.</p>
+            <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">Your daily 10. Each note asks the recruiter to refer you.</p>
           </div>
           <div>
             <p className="text-sm font-medium">Product</p>

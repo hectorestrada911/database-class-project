@@ -5,6 +5,7 @@ import { known, logo } from '../lib/companies'
 /** A company's own icon on a white tile, so every mark reads on a dark page. Falls back to its initial. */
 export function CompanyIcon({ name, className = 'h-9 w-9 rounded-[10px]' }: { name: string; className?: string }) {
   const src = logo(name)
+  const local = !!src?.startsWith('/marks/')
   const [ok, setOk] = useState(true)
   return (
     <span className={`grid shrink-0 place-items-center overflow-hidden bg-white ${className}`}>
@@ -12,13 +13,15 @@ export function CompanyIcon({ name, className = 'h-9 w-9 rounded-[10px]' }: { na
         <img
           src={src}
           alt=""
-          className="h-[68%] w-[68%] object-contain"
+          className={local ? 'h-full w-full object-cover' : 'h-[68%] w-[68%] object-contain'}
           onError={() => setOk(false)}
-          // An unknown site gets a 16px placeholder globe rather than an error.
-          onLoad={(e) => e.currentTarget.naturalWidth < 32 && setOk(false)}
+          // A missing site gets a tiny gray globe. Our own files are the real mark.
+          onLoad={(e) => {
+            if (!local && e.currentTarget.naturalWidth < 32) setOk(false)
+          }}
         />
       ) : (
-        <span className="text-[0.8em] font-semibold text-[#111]">{(known(name) ?? name)[0]}</span>
+        <span className="text-[13px] font-semibold text-[#111]">{(known(name) ?? name)[0]}</span>
       )}
     </span>
   )

@@ -127,7 +127,7 @@ const LARPS: Record<string, { company: string; title: string; place: string; whe
     { company: 'Anthropic', title: 'Applied Scientist', place: 'San Francisco', when: '6h ago' },
     { company: 'Databricks', title: 'Data Scientist', place: 'Mountain View', when: 'yesterday' },
     { company: 'Snowflake', title: 'Analytics Engineer', place: 'Remote', when: '2d ago' },
-    { company: 'Palantir', title: 'Forward Deployed Engineer', place: 'New York', when: '3d ago' },
+    { company: 'Cloudflare', title: 'Data Engineer', place: 'Austin', when: '3d ago' },
     { company: 'Cohere', title: 'Machine Learning Engineer', place: 'Remote', when: '5d ago' },
   ],
   product: [
@@ -204,7 +204,8 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
 
   useEffect(() => {
     if (!authReady || step !== 'wait') return
-    setStep(session ? 'board' : 'login')
+    // Signed in and already answered: their matches. Everyone else starts on the question.
+    setStep(session ? 'board' : 'field')
   }, [authReady, session, step])
 
   // Holds still while someone points at it, types into it, or has a job open.
