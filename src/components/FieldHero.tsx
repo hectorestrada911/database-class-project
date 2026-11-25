@@ -96,7 +96,8 @@ function pickRows(jobs: FieldJob[] | undefined): Shown[] {
   for (const j of jobs ?? []) {
     const name = known(j.company) ?? j.company
     const key = name.toLowerCase()
-    if (!name || seen.has(key)) continue
+    // A few boards are stored under a raw id. Those are not a company to show.
+    if (!name || /^[0-9a-f]{8}([ -][0-9a-f]{4}){3}/i.test(name) || seen.has(key)) continue
     seen.add(key)
     out.push({ ...j, name })
   }
@@ -219,7 +220,7 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
     Promise.all(
       FIELDS.map((f) =>
         api
-          .fieldBoard([f.query], KNOWN_KEYS, ROWS * 3)
+          .fieldBoard([f.query], KNOWN_KEYS, 30)
           .then((b) => b[0] ?? empty(f.query))
           .catch(() => empty(f.query)),
       ),
@@ -243,7 +244,7 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
     const t = setTimeout(
       () =>
         api
-          .fieldBoard([query], KNOWN_KEYS, ROWS * 3)
+          .fieldBoard([query], KNOWN_KEYS, 30)
           .then((b) => turn === typing.current && setOwn(b[0] ?? null))
           .catch(() => {}),
       280,
