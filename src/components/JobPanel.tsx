@@ -11,6 +11,7 @@ import { TESTING, noteUnlocked, openPaywall, useFreeNote, usePlan } from '../lib
 import { RESUME_URL } from '../lib/resume-link'
 import { lookupCounts, noteLookup, noteSent, useLookups } from '../lib/lookups'
 import TailorPanel from './TailorPanel'
+import { LoginForm } from '../pages/Login'
 
 interface Props {
   jobId: number
@@ -198,7 +199,13 @@ export default function JobPanel({ jobId, roleId: startRole = null, score, match
   if (error)
     return (
       <Shell onClose={onClose}>
-        <p className="p-8 text-red-400">{error}</p>
+        {/sign in/i.test(error) ? (
+          <div className="px-6 py-16">
+            <LoginForm onDone={() => { setError(''); load() }} />
+          </div>
+        ) : (
+          <p className="p-8 text-red-400">{error}</p>
+        )}
       </Shell>
     )
   if (!d)

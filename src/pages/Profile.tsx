@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { skillLabel } from '../lib/skills'
 import { Check, FileText, FileUp, KeyRound, Loader2 } from 'lucide-react'
 import { Chip, PageHeader, btn, input } from '../components/ui'
-import { api, ago, workspace, type Profile } from '../lib/api'
+import { api, ago, supabase, workspace, type Profile } from '../lib/api'
+import { changePassword } from '../lib/auth'
 import { uploadResume } from '../lib/flow'
 
 export default function ProfilePage() {
@@ -12,6 +13,9 @@ export default function ProfilePage() {
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
   const [ws, setWs] = useState('')
+  const [email, setEmail] = useState('')
+  const [nextPassword, setNextPassword] = useState('')
+  const [passwordSaved, setPasswordSaved] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const load = () =>
@@ -23,6 +27,7 @@ export default function ProfilePage() {
   useEffect(() => {
     load()
     workspace().then(setWs)
+    supabase.auth.getSession().then(({ data }) => setEmail(data.session?.user.email ?? ''))
   }, [])
 
   async function save(e: React.FormEvent) {
@@ -87,6 +92,38 @@ export default function ProfilePage() {
           </label>
           {error && <p className="text-sm text-ember">{error}</p>}
           <button className={btn.primary}>{saved ? <Check className="h-4 w-4" /> : null} {saved ? 'Saved' : 'Save profile'}</button>
+        </form>
+
+        <form
+          className="mt-10 space-y-4 border-t border-line pt-8"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            setError('')
+            if (nextPassword.length < 8) {
+              setError('Use at least 8 characters.')
+              return
+            }
+            try {
+              await changePassword(nextPassword)
+              setNextPassword('')
+              setPasswordSaved(true)
+              setTimeout(() => setPasswordSaved(false), 2000)
+            } catch (err) {
+              setError((err as Error).message)
+            }
+          }}
+        >
+          <p className="text-sm font-medium">Password</p>
+          <p className="text-sm text-muted">{email}</p>
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={nextPassword}
+            onChange={(e) => setNextPassword(e.target.value)}
+            placeholder="New password"
+            className={input}
+          />
+          <button className={btn.ghost}>{passwordSaved ? 'Password saved' : 'Change password'}</button>
         </form>
 
         <div className="space-y-6">

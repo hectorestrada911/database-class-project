@@ -4,7 +4,9 @@ import { brand } from './companies'
 const url = import.meta.env.VITE_SUPABASE_URL as string
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string
 
-export const supabase = createClient(url, key, { auth: { persistSession: false } })
+export const supabase = createClient(url, key, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+})
 
 export type Level = 'any' | 'intern' | 'new_grad' | 'junior' | 'mid' | 'senior' | 'staff'
 export type Stage = 'saved' | 'messaged' | 'applied' | 'interviewing' | 'offer' | 'closed'
@@ -93,13 +95,20 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
 const WS_KEY = 'leadline.workspace'
 let workspacePromise: Promise<string> | null = null
 
+export function resetWorkspace() {
+  workspacePromise = null
+}
+
+/** The signed-in person's workspace. Notes, resume, and profile live here. */
 export function workspace(): Promise<string> {
-  const existing = localStorage.getItem(WS_KEY)
-  if (existing) return Promise.resolve(existing)
-  workspacePromise ??= rpc<string>('create_workspace').then((id) => {
+  workspacePromise ??= (async () => {
+    const { data } = await supabase.auth.getSession()
+    if (!data.session) throw new Error('Sign in to keep your notes.')
+    const local = localStorage.getItem(WS_KEY)
+    const id = await rpc<string>('claim_workspace', { p_ws: local })
     localStorage.setItem(WS_KEY, id)
     return id
-  })
+  })()
   return workspacePromise
 }
 

@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react'
 import { Logo } from './ui'
 import Paywall from './Paywall'
 import { openPaywall, usePlan } from '../lib/plan'
+import { signOut, useSession } from '../lib/auth'
 
 const REPO = 'https://github.com/hectorestrada911/database-class-project'
 
@@ -60,6 +61,7 @@ function ProjectMenu() {
 export default function Layout() {
   const { pathname } = useLocation()
   const { pro } = usePlan()
+  const { session } = useSession()
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
@@ -87,6 +89,15 @@ export default function Layout() {
             <div className="hidden sm:block">
               <ProjectMenu />
             </div>
+            {session ? (
+              <button onClick={() => signOut()} className="hidden h-8 items-center rounded-md px-2 text-sm text-muted transition hover:text-ink sm:inline-flex">
+                Log out
+              </button>
+            ) : (
+              <Link to="/today" className="hidden h-8 items-center rounded-md px-2 text-sm text-muted transition hover:text-ink sm:inline-flex">
+                Log in
+              </Link>
+            )}
             {pro ? (
               <button onClick={() => openPaywall('pricing')} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sage/30 bg-sage-soft px-3 text-sm font-medium text-sage">
                 Pro

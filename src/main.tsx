@@ -13,6 +13,7 @@ import Guide from './pages/Guide'
 import Blog from './pages/Blog'
 import Docs from './pages/Docs'
 import ProductDocument from './pages/ProductDocument'
+import { RequireAuth } from './pages/Login'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -21,10 +22,10 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/document" element={<ProductDocument />} />
         <Route element={<Layout />}>
           <Route index element={<Home />} />
-          <Route path="today" element={<Today />} />
-          <Route path="find" element={<Finder />} />
-          <Route path="pipeline" element={<PipelinePage />} />
-          <Route path="profile" element={<ProfilePage />} />
+          <Route path="today" element={<RequireAuth><Today /></RequireAuth>} />
+          <Route path="find" element={<RequireAuth><Finder /></RequireAuth>} />
+          <Route path="pipeline" element={<RequireAuth><PipelinePage /></RequireAuth>} />
+          <Route path="profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
           <Route path="about" element={<About />} />
           <Route path="guide" element={<Guide />} />
           <Route path="blog" element={<Blog />} />
