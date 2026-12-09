@@ -137,7 +137,8 @@ const SITES: Record<string, string> = {
   innovativedefensetechnologies: 'idtus.com',
 }
 
-const favicon = (domain: string) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`
+// Same-origin. Safari on the Mac will not paint a Google favicon, so the tile stays white.
+const favicon = (domain: string) => `/api/icon?d=${encodeURIComponent(domain)}`
 
 /** A domain-shaped slug. "T-Mobile" and "Innovative Defense Technologies" both reduce. */
 function siteSlug(name: string) {

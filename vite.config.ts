@@ -10,10 +10,18 @@ function localApi(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         const path = (req.url || '').split('?')[0]
         if (!path.startsWith('/api/')) return next()
+        const { handle } = await server.ssrLoadModule('/server/router.mjs')
+        if (path === '/api/icon') {
+          const out = await handle(req.method || 'GET', path, {}, req.url)
+          res.statusCode = out.status
+          res.setHeader('content-type', out.type || 'image/png')
+          res.setHeader('cache-control', out.cache || 'public, max-age=86400')
+          res.end(out.raw)
+          return
+        }
         let raw = ''
         for await (const chunk of req) raw += chunk
-        const { handle } = await server.ssrLoadModule('/server/router.mjs')
-        const out = await handle(req.method, path, raw ? JSON.parse(raw) : {})
+        const out = await handle(req.method, path, raw ? JSON.parse(raw) : {}, req.url)
         res.statusCode = out.status
         res.setHeader('content-type', 'application/json')
         res.end(JSON.stringify(out.json))
