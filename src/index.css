@@ -157,6 +157,20 @@ button:hover > .field { color: #5b5b63; }
 @keyframes fill-across { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .fill-across { transform-origin: left; animation: fill-across var(--wait, 5s) linear both; }
 
+/* A job opening as a card over the list, and one of its steps giving way to the next. */
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(20px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.sheet-in { animation: sheet-in 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes step-in {
+  from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 24px)); }
+  to { opacity: 1; transform: none; }
+}
+.step-in { animation: step-in 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes ring-draw { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
+.ring-draw { stroke-dasharray: var(--len); animation: ring-draw 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.1s both; }
+
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
@@ -192,7 +206,7 @@ button:hover > .field { color: #5b5b63; }
 .narrow-bar { transition: transform 0.95s cubic-bezier(0.19, 0.9, 0.22, 1), background-color 0.45s; }
 
 @media (prefers-reduced-motion: reduce) {
-  .line > *, .word > *, .row-in, .fill-across, .ticker > ul, .beat, .halo { animation: none; }
+  .line > *, .word > *, .row-in, .fill-across, .ticker > ul, .beat, .halo, .sheet-in, .step-in, .ring-draw { animation: none; }
   .narrow-bar { transition: none; }
   .field-fill { transition: none; }
   .reveal { opacity: 1; transform: none; transition: none; }
