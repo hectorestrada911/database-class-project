@@ -1,7 +1,42 @@
-import * as pdfjs from 'pdfjs-dist'
+import './pdf-polyfill'
+import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
+// The worker is its own page, so the polyfill above does not reach it.
+function workerWithPolyfill(url: string) {
+  const abs = new URL(url, window.location.href).href
+  const src = `
+    if (typeof Promise.withResolvers !== "function") {
+      Promise.withResolvers = function () {
+        var resolve, reject;
+        var promise = new Promise(function (res, rej) { resolve = res; reject = rej; });
+        return { promise: promise, resolve: resolve, reject: reject };
+      };
+    }
+    if (typeof Promise.try !== "function") {
+      Promise.try = function (fn) {
+        var args = Array.prototype.slice.call(arguments, 1);
+        return new Promise(function (resolve, reject) {
+          try { resolve(fn.apply(null, args)); } catch (e) { reject(e); }
+        });
+      };
+    }
+    if (typeof URL.parse !== "function") {
+      URL.parse = function (u, base) { try { return new URL(u, base); } catch (e) { return null; } };
+    }
+    if (typeof Math.sumPrecise !== "function") {
+      Math.sumPrecise = function (values) {
+        var sum = 0;
+        for (var n of values) sum += Number(n) || 0;
+        return sum;
+      };
+    }
+    import ${JSON.stringify(abs)};
+  `
+  return URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))
+}
+
+if (typeof window !== 'undefined') GlobalWorkerOptions.workerSrc = workerWithPolyfill(workerUrl)
 
 // A horizontal jump this wide (in PDF points) is a right-aligned date or city, not a space.
 const COLUMN_GAP = 18
@@ -13,7 +48,8 @@ const COLUMN_GAP = 18
  */
 export async function readResumeLayout(file: File): Promise<string> {
   if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
-    const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise
+    const data = new Uint8Array(await file.arrayBuffer())
+    const doc = await getDocument({ data }).promise
     const pages: string[] = []
     for (let i = 1; i <= Math.min(doc.numPages, 6); i++) {
       const page = await doc.getPage(i)
@@ -22,7 +58,8 @@ export async function readResumeLayout(file: File): Promise<string> {
       let lastY: number | null = null
       let lastEnd: number | null = null
       const out: string[] = []
-      for (const item of content.items) {
+      const items = Array.isArray(content.items) ? content.items : []
+      for (const item of items) {
         if (!('str' in item)) continue
         const x = item.transform[4]
         const y = item.transform[5]

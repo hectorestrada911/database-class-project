@@ -124,7 +124,7 @@ function Drop({ onFile, busy, error }: { onFile: (f: File | undefined) => void; 
   return (
     <div className="mx-auto max-w-lg px-6 py-24 text-center">
       <h2 className="font-serif text-4xl leading-tight">First, your resume.</h2>
-      <p className="mt-3 text-[17px] text-ink-soft">We fit it to this job. It's read in your browser.</p>
+      <p className="mt-3 text-[17px] leading-relaxed text-ink-soft">We fit it to this job. It's read in your browser, and we never add a line you didn't write.</p>
       <button
         onClick={() => ref.current?.click()}
         onDragOver={(e) => {
@@ -142,7 +142,7 @@ function Drop({ onFile, busy, error }: { onFile: (f: File | undefined) => void; 
       >
         {busy ? <Loader2 className="h-6 w-6 animate-spin text-muted" /> : <FileUp className="h-6 w-6 text-muted" />}
         <span className="text-[15px] font-medium text-ink">{busy ? 'Reading it…' : 'Drop your resume here'}</span>
-        <span className="text-sm text-muted">or click to choose a PDF</span>
+        <span className="text-sm text-muted">PDF from Google Docs or Word, or a .txt file</span>
       </button>
       <input ref={ref} type="file" accept=".pdf,.txt,.md" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
       {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
@@ -180,7 +180,14 @@ export default function TailorPanel({ jobId, onClose }: { jobId: number; onClose
     }
   }, [jobId])
 
-  const base = useMemo(() => (local ? parseResume(local.text) : null), [local])
+  const base = useMemo(() => {
+    if (!local) return null
+    try {
+      return parseResume(local.text)
+    } catch {
+      return null
+    }
+  }, [local])
   const fitted = useMemo(() => (base && d ? tailor(base, { title: d.job.title, description: d.job.description, skills: d.skills }, known) : null), [base, d, known])
   const reworded = useMemo(() => (fitted && rewrite ? applyRewrite(fitted, rewrite, known) : null), [fitted, rewrite, known])
   const resume = reworded?.resume ?? fitted?.resume ?? null
@@ -278,8 +285,12 @@ export default function TailorPanel({ jobId, onClose }: { jobId: number; onClose
 
         {error ? (
           <p className="mx-auto max-w-lg px-6 py-24 text-center text-red-400">{error}</p>
-        ) : !local ? (
-          <Drop onFile={onFile} busy={uploading} error={uploadError} />
+        ) : !local || !base ? (
+          <Drop
+            onFile={onFile}
+            busy={uploading}
+            error={uploadError || (local ? "We couldn't read that file. Export a PDF from Google Docs or Word, or drop a .txt file." : '')}
+          />
         ) : !d || !fitted || !resume ? (
           <div className="mx-auto grid max-w-6xl gap-10 px-6 py-12 lg:grid-cols-[21rem_1fr]">
             <div className="space-y-4">

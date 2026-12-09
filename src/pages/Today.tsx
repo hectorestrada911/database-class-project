@@ -7,6 +7,7 @@ import JobRow from '../components/JobRow'
 import { LevelQuestion, Narrowing } from '../components/Narrowing'
 import { btn } from '../components/ui'
 import { brand } from '../lib/companies'
+import { useWrote } from '../lib/wrote'
 import { AGES, LEVELS, ago, ai, api, place, type JobResult, type Level, type MessageStats, type Profile } from '../lib/api'
 import { uploadResume } from '../lib/flow'
 import { isPro, levelPref, openPaywall, setLevelPref, setSearchContext, usePlan, type LevelPref } from '../lib/plan'
@@ -55,6 +56,7 @@ const pill = (on: boolean) =>
   `inline-flex h-9 items-center rounded-full border px-3.5 text-sm font-medium transition ${on ? 'border-ink bg-ink text-cream' : 'border-line text-ink-soft hover:border-ink/40 hover:text-ink'}`
 
 export default function Today() {
+  const wrote = useWrote()
   const [params, setParams] = useSearchParams()
   const [profile, setProfile] = useState<Profile | null>(null)
   const [state, setState] = useState<TodayState | null>(null)
@@ -511,13 +513,20 @@ export default function Today() {
       )}
 
       <ul key={`${state.role}${state.level}${state.remote}`} className={`jobs mt-4 divide-y divide-line border-y border-line transition-opacity duration-300 ${busy ? 'pointer-events-none opacity-40' : ''} ${picks.length ? '' : 'hidden'}`}>
-        {picks.map((j, i) => (
+        {picks.map((j, i) => {
+          const prior = wrote(j.company, j.job_id)
+          return (
           <JobRow
             key={j.job_id}
             i={i}
             company={j.company}
             title={j.title}
-            sub={`${brand(j.company)} · ${place(j)}`}
+            sub={
+              <>
+                {brand(j.company)} · {place(j)}
+                {prior && !isDone(j.job_id) && <span className="text-gold"> · You already wrote {prior.company}</span>}
+              </>
+            }
             right={
               <>
                 {state.usedResume && <span className="hidden sm:inline">{Math.round(j.score)}% fit · </span>}
@@ -527,7 +536,8 @@ export default function Today() {
             done={isDone(j.job_id)}
             onClick={() => setPanel(j)}
           />
-        ))}
+          )
+        })}
       </ul>
 
       {!pro && state.held > 0 && (

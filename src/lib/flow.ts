@@ -19,7 +19,14 @@ export function localResume(): LocalResume | null {
 /** Reads the file in the browser, stores the text, and fills empty profile fields from it. */
 export async function uploadResume(file: File): Promise<ResumeUpload> {
   if (file.size > 8 * 1024 * 1024) throw new Error('That file is over 8 MB. Try a PDF export of your resume.')
-  const layout = await readResumeLayout(file)
+  let layout = ''
+  try {
+    layout = await readResumeLayout(file)
+  } catch (e) {
+    const m = e instanceof Error ? e.message : ''
+    if (/couldn't read|over 8 MB|Scanned/i.test(m)) throw e
+    throw new Error("We couldn't read that PDF in this browser. Export it again from Google Docs or Word, or drop a .txt file.")
+  }
   const text = flatten(layout)
   if (text.length < 40) throw new Error("We couldn't read text from that file. Scanned PDFs don't work, try exporting again.")
   const saved = await api.addResume(file.name, text.slice(0, 60000))

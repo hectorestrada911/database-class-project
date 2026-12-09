@@ -7,6 +7,7 @@ import JobRow from '../components/JobRow'
 import { LevelQuestion, Narrowing } from '../components/Narrowing'
 import { AGES, LEVELS, ago, ai, api, place, type JobResult, type Level, type Profile, type SearchResponse } from '../lib/api'
 import { brand } from '../lib/companies'
+import { useWrote } from '../lib/wrote'
 import { lastSearch, uploadResume } from '../lib/flow'
 import { asRow, catalogLink, jobLink } from '../lib/link'
 import { onePosting, searchRole } from '../lib/today'
@@ -110,6 +111,7 @@ const pill = (on: boolean) =>
   `inline-flex h-9 items-center rounded-full border px-3.5 text-sm font-medium transition ${on ? 'border-ink bg-ink text-cream' : 'border-line text-ink-soft hover:border-ink/40 hover:text-ink'}`
 
 export default function Finder() {
+  const wrote = useWrote()
   const [params, setParams] = useSearchParams()
   const [role, setRole] = useState(params.get('role') || '')
   const [level, setLevel] = useState<Level>('any')
@@ -425,13 +427,20 @@ export default function Finder() {
               <p className="text-[17px] leading-relaxed text-ink-soft">Nothing that fresh. Try a wider title, or a longer window.</p>
             ) : (
               <ul className="jobs divide-y divide-line border-y border-line">
-                {visible.map((j, i) => (
+                {visible.map((j, i) => {
+                  const prior = wrote(j.company, j.job_id)
+                  return (
                   <JobRow
                     key={j.job_id}
                     i={i}
                     company={j.company}
                     title={j.title}
-                    sub={`${brand(j.company)} · ${place(j)}`}
+                    sub={
+                      <>
+                        {brand(j.company)} · {place(j)}
+                        {prior && <span className="text-gold"> · You already wrote {prior.company}</span>}
+                      </>
+                    }
                     right={
                       <>
                         {data.search.used_resume && <span className="hidden sm:inline">{Math.round(j.score)}% fit · </span>}
@@ -440,7 +449,8 @@ export default function Finder() {
                     }
                     onClick={() => open(j)}
                   />
-                ))}
+                  )
+                })}
               </ul>
             )}
 

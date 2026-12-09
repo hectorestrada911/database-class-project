@@ -8,6 +8,7 @@ import { uploadResume } from '../lib/flow'
 import { catalogLink, jobLink } from '../lib/link'
 import { setLevelPref, type LevelPref } from '../lib/plan'
 import { useSession } from '../lib/auth'
+import { useWrote } from '../lib/wrote'
 import { LoginForm } from '../pages/Login'
 
 /**
@@ -199,6 +200,7 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
   const file = useRef<HTMLInputElement>(null)
   const typing = useRef(0)
   const { session, ready: authReady } = useSession()
+  const wrote = useWrote()
   const [step, setStep] = useState<'field' | 'level' | 'login' | 'board' | 'wait'>(() => (loadIntent() ? 'wait' : 'field'))
   const [chosen, setChosen] = useState<string>(() => loadIntent()?.field || 'software')
   const [picked, setPicked] = useState<LevelPref['level'] | null>(() => loadIntent()?.level ?? null)
@@ -480,15 +482,15 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
                   <ul key={step === 'level' ? chosen : at} aria-hidden className="jobs mt-8 divide-y divide-line border-t border-line">
                     {(LARPS[(step === 'level' ? chosen : FIELDS[at]?.id) || 'software'] ?? LARPS.software).map((row, n) => (
                       <li key={row.company} className="row-in" style={{ '--i': n } as CSSProperties}>
-                        <div className="job flex w-full items-center gap-4 py-3.5">
+                        <div className="flex w-full items-center gap-4 py-3.5">
                           <CompanyIcon name={row.company} className="h-11 w-11 rounded-xl" />
-                          <span className="min-w-0 flex-1">
+                          <span className="job-fade min-w-0 flex-1">
                             <span className="block truncate text-[17px] font-medium leading-snug text-ink">{row.title}</span>
                             <span className="block truncate text-sm text-ink-soft">
                               {row.company} · {row.place}
                             </span>
                           </span>
-                          <span className={`shrink-0 text-sm tabular-nums ${/ago/.test(row.when) && !/d ago/.test(row.when) ? 'text-sage' : 'text-muted'}`}>{row.when}</span>
+                          <span className={`job-fade shrink-0 text-sm tabular-nums ${/ago/.test(row.when) && !/d ago/.test(row.when) ? 'text-sage' : 'text-muted'}`}>{row.when}</span>
                         </div>
                       </li>
                     ))}
@@ -529,17 +531,25 @@ export default function FieldHero({ onOpen, paused = false }: { onOpen: (jobId: 
               <p className="py-8 text-[17px] text-ink-soft">Type any job. Nurse, analyst, recruiter, anything.</p>
             ) : (
               <ul key={at === OWN ? `own${query}` : at} className="jobs divide-y divide-line">
-                {jobs.map((j, n) => (
-                  <JobRow
-                    key={j.job_id}
-                    i={n}
-                    company={j.company}
-                    title={j.title}
-                    sub={`${j.name} · ${place(j)}`}
-                    right={<span className={/h ago|just now/.test(ago(j.posted_at)) ? 'text-sage' : ''}>{ago(j.posted_at)}</span>}
-                    onClick={() => onOpen(j.job_id)}
-                  />
-                ))}
+                {jobs.map((j, n) => {
+                  const prior = wrote(j.company, j.job_id)
+                  return (
+                    <JobRow
+                      key={j.job_id}
+                      i={n}
+                      company={j.company}
+                      title={j.title}
+                      sub={
+                        <>
+                          {j.name} · {place(j)}
+                          {prior && <span className="text-gold"> · You already wrote {prior.company}</span>}
+                        </>
+                      }
+                      right={<span className={/h ago|just now/.test(ago(j.posted_at)) ? 'text-sage' : ''}>{ago(j.posted_at)}</span>}
+                      onClick={() => onOpen(j.job_id)}
+                    />
+                  )
+                })}
                 {data && (
                   <li className="row-in" style={{ '--i': jobs.length } as CSSProperties}>
                     <button onClick={() => all(field.role)} className="job group flex h-14 w-full items-center gap-2 text-left text-[15px] font-medium text-ink outline-none">

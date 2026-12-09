@@ -147,10 +147,10 @@ button:hover > .field { color: #5b5b63; }
 }
 .row-in { animation: row-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 48ms); }
 
-/* A list of jobs. Point at one and the rest step back. */
-.job { transition: opacity 0.25s ease; }
+/* A list of jobs. Point at one and the words step back. The icon stays, so the mark is there before you point. */
+.job-fade { transition: opacity 0.25s ease; }
 @media (hover: hover) {
-  .jobs:hover > li:not(:hover) > .job { opacity: 0.4; }
+  .jobs:hover > li:not(:hover) .job-fade { opacity: 0.4; }
 }
 
 /* The line under the board's header fills while the next field waits its turn. */

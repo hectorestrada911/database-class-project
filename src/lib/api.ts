@@ -223,10 +223,10 @@ export const LEVELS: { id: Level; label: string }[] = [
 ]
 
 export const STAGES: { id: Stage; label: string }[] = [
-  { id: 'saved', label: 'Saved' },
+  { id: 'saved', label: 'Reached' },
   { id: 'messaged', label: 'Messaged' },
-  { id: 'applied', label: 'Applied' },
-  { id: 'interviewing', label: 'Interviewing' },
+  { id: 'applied', label: 'Waiting' },
+  { id: 'interviewing', label: 'Interview' },
   { id: 'offer', label: 'Offer' },
   { id: 'closed', label: 'Closed' },
 ]
