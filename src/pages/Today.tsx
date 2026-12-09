@@ -369,6 +369,13 @@ export default function Today() {
   const ageLabel = AGES.find((a) => a.d === (state.maxAge || 180))?.label ?? '6 months'
   const levelLabel = LEVELS.find((l) => l.id === current.level)?.label ?? 'Any level'
 
+  /** The next role not yet messaged, so sending one leads straight into another. */
+  function nextJob() {
+    const at = picks.findIndex((p) => p.job_id === panel?.job_id)
+    const rest = [...picks.slice(at + 1), ...picks.slice(0, Math.max(0, at))]
+    setPanel(rest.find((p) => !isDone(p.job_id) && p.job_id !== panel?.job_id) ?? null)
+  }
+
   return (
     <div className="mx-auto max-w-3xl px-6 pb-10 pt-14 sm:pt-16">
       <p className="rise text-sm text-muted">{dateLabel()}</p>
@@ -539,7 +546,7 @@ export default function Today() {
       {web && <p className="mt-5 text-sm text-muted">Searching the web for more.</p>}
       {!web && picks.length >= 3000 && <p className="mt-5 text-sm text-muted">The first 3,000. A tighter title shows the rest.</p>}
 
-      {panel && <JobPanel jobId={panel.job_id} score={state.usedResume ? panel.score : undefined} matched={panel.matched} profile={profile} onClose={closePanel} />}
+      {panel && <JobPanel jobId={panel.job_id} score={state.usedResume ? panel.score : undefined} matched={panel.matched} profile={profile} onClose={closePanel} onNext={nextJob} />}
     </div>
   )
 }
