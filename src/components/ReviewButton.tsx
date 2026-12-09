@@ -44,30 +44,23 @@ export default function ReviewButton({ email }: { email?: string | null }) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="shine halo halo-light inline-flex h-8 items-center whitespace-nowrap rounded-lg bg-ink px-3 text-sm font-medium text-cream"
+        className="shine halo halo-light inline-flex h-8 items-center whitespace-nowrap rounded-lg bg-ink px-2.5 text-sm font-medium text-cream sm:px-3"
       >
-        Leave a review
+        <span className="sm:hidden">Review</span>
+        <span className="hidden sm:inline">Leave a review</span>
       </button>
       {open &&
         createPortal(
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-6 sm:p-10" onMouseDown={() => setOpen(false)}>
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/80 p-3 sm:items-center sm:p-10" onMouseDown={() => setOpen(false)}>
           <form
             onSubmit={send}
             onMouseDown={(e) => e.stopPropagation()}
-            className="rise grid max-h-[94vh] w-full max-w-6xl grid-cols-1 items-center gap-8 overflow-y-auto rounded-3xl border border-line bg-paper p-6 shadow-lift sm:p-10 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-14"
+            className="rise grid max-h-[92vh] w-full max-w-6xl grid-cols-1 items-center gap-5 overflow-y-auto rounded-3xl border border-line bg-paper p-5 shadow-lift sm:gap-8 sm:p-10 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-14"
           >
-            <img
-              src="/leadline-qr.svg"
-              width={720}
-              height={720}
-              alt="QR code that opens Leadline"
-              className="mx-auto rounded-3xl bg-white p-4"
-              style={{ width: 'min(62vh, 34rem)', height: 'min(62vh, 34rem)' }}
-            />
-            <div className="min-w-0">
-              <p className="font-serif text-4xl leading-tight text-ink sm:text-5xl">Scan to open Leadline</p>
-              <p className="mt-3 text-lg text-ink-soft">Hold your phone up. This opens the live site.</p>
-              <label htmlFor="review-note" className="mt-8 block text-lg font-medium text-ink">
+            <div className="order-2 min-w-0 lg:order-2">
+              <p className="hidden font-serif text-4xl leading-tight text-ink lg:block lg:text-5xl">Scan to open Leadline</p>
+              <p className="hidden text-lg text-ink-soft lg:mt-3 lg:block">Hold your phone up. This opens the live site.</p>
+              <label htmlFor="review-note" className="block text-xl font-medium text-ink lg:mt-8 lg:text-lg">
                 What should we improve?
               </label>
               <textarea
@@ -77,22 +70,29 @@ export default function ReviewButton({ email }: { email?: string | null }) {
                   setNote(e.target.value)
                   setDone(false)
                 }}
-                rows={4}
+                rows={5}
                 maxLength={2000}
                 placeholder="A critique, or one thing to fix"
-                className="mt-3 w-full resize-none rounded-2xl border border-line bg-transparent px-4 py-3 text-lg leading-relaxed text-ink outline-none placeholder:text-muted focus:border-ink/40"
+                className="mt-3 w-full resize-none rounded-2xl border border-line bg-transparent px-4 py-3 text-base leading-relaxed text-ink outline-none placeholder:text-muted focus:border-ink/40 lg:text-lg"
               />
-              {error && <p className="mt-3 text-base text-red-400">{error}</p>}
-              {done && <p className="mt-3 text-base text-sage">Saved. Thank you.</p>}
+              {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+              {done && <p className="mt-3 text-sm text-sage">Saved. Thank you.</p>}
               <button
                 type="submit"
                 disabled={busy || note.trim().length < 2}
-                className="mt-4 inline-flex h-12 items-center gap-2 rounded-xl bg-ink px-5 text-base font-medium text-cream transition hover:bg-ink/85 disabled:opacity-40"
+                className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink px-5 text-base font-medium text-cream transition hover:bg-ink/85 disabled:opacity-40 lg:w-auto"
               >
-                {done ? <Check className="h-4 w-4 text-sage" /> : null}
+                {done ? <Check className="h-4 w-4" /> : null}
                 {busy ? 'Saving' : done ? 'Saved' : 'Save'}
               </button>
             </div>
+            <img
+              src="/leadline-qr.svg"
+              width={720}
+              height={720}
+              alt="QR code that opens Leadline"
+              className="review-qr order-3 mx-auto rounded-xl bg-white p-1.5 lg:order-1 lg:rounded-3xl lg:p-4"
+            />
           </form>
         </div>,
         document.body,

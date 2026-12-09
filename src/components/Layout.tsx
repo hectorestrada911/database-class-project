@@ -71,23 +71,23 @@ export default function Layout() {
     <div className="flex min-h-screen flex-col">
       <Paywall />
       <nav className="sticky top-0 z-30 border-b border-line/80 bg-cream/80 backdrop-blur-lg">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:gap-6 sm:px-6">
           <Link to="/" aria-label="Leadline home" className="shrink-0">
             <Logo compact />
           </Link>
-          <div className="flex min-w-0 items-center gap-0.5">
+          <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
             {appLinks.map((l) => (
               <NavLink
                 key={l.to}
                 to={l.to}
                 title={l.hint}
-                className={({ isActive }) => `inline-flex h-8 items-center rounded-md px-2 text-sm transition sm:px-2.5 ${isActive ? 'text-ink' : 'text-muted hover:text-ink'}`}
+                className={({ isActive }) => `inline-flex h-8 shrink-0 items-center rounded-md px-1.5 text-sm transition sm:px-2.5 ${isActive ? 'text-ink' : 'text-muted hover:text-ink'}`}
               >
                 {l.label}
               </NavLink>
             ))}
           </div>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <ReviewButton email={session?.user.email} />
             <div className="hidden md:block">
               <ProjectMenu />
@@ -105,7 +105,7 @@ export default function Layout() {
                     Pro
                   </button>
                 ) : (
-                  <Link to="/" className="inline-flex h-8 items-center whitespace-nowrap rounded-lg bg-ink px-3 text-sm font-medium text-cream transition hover:bg-ink/85">
+                  <Link to="/" className="hidden h-8 items-center whitespace-nowrap rounded-lg bg-ink px-3 text-sm font-medium text-cream transition hover:bg-ink/85 sm:inline-flex">
                     Find a match
                   </Link>
                 )}

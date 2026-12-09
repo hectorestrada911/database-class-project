@@ -198,6 +198,10 @@ button:hover > .field { color: #5b5b63; }
   0% { transform: translateX(-130%); }
   45%, 100% { transform: translateX(130%); }
 }
+.review-qr { width: 5.5rem; height: 5.5rem; }
+@media (min-width: 1024px) {
+  .review-qr { width: min(62vh, 34rem); height: min(62vh, 34rem); }
+}
 .shine { position: relative; overflow: hidden; }
 .shine::after {
   content: "";
