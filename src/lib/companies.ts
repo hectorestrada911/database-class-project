@@ -129,13 +129,6 @@ const MARKED = new Set([
   'veeva', 'brex', 'coinbase', 'robinhood', 'reddit',
 ])
 
-<<<<<<< HEAD
-/**
- * That company's icon. For a company we do not list, its site is guessed from
- * its name; a wrong guess comes back as a tiny placeholder, and the tile shows
- * the initial instead. Null when the name is not something to guess from.
- */
-=======
 // The site is not the company name with .com. Everything else tries that.
 const SITES: Record<string, string> = {
   oclc: 'oclc.org',
@@ -154,25 +147,16 @@ function siteSlug(name: string) {
 }
 
 /** That company's icon. A shipped file when we have one, otherwise its favicon, ready on the first paint. */
->>>>>>> 4aeb91a (Show a company mark on every role, and remember who was already written.)
 export function logo(name: string): string | null {
   const hit = entry(name)
   if (hit) {
     const [key, , domain] = hit
     if (MARKED.has(key)) return `/marks/${key}.png`
-<<<<<<< HEAD
-    return `https://www.google.com/s2/favicons?domain=${domain}&sz=128`
-  }
-  const guess = squash(brand(name))
-  if (guess.length < 3 || guess.length > 30 || /^[0-9a-f]{8}[0-9a-f]{12,}$/.test(guess) || /talentcommunity|universityrecruiting|earlycareer/.test(guess)) return null
-  return `https://www.google.com/s2/favicons?domain=${guess}.com&sz=128`
-=======
     return favicon(domain)
   }
   const slug = siteSlug(name)
-  if (!slug || slug.length > 48) return null
+  if (!slug || slug.length < 3 || slug.length > 30 || /^[0-9a-f]{8}[0-9a-f]{12,}$/.test(slug) || /talentcommunity|universityrecruiting|earlycareer/.test(slug)) return null
   return favicon(SITES[slug] ?? `${slug}.com`)
->>>>>>> 4aeb91a (Show a company mark on every role, and remember who was already written.)
 }
 
 /** Boards that repost other companies' jobs. There is nobody there to message about the role. */
