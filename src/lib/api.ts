@@ -187,6 +187,7 @@ export const ai = {
   write: (input: unknown) => server<{ subject: string | null; body: string }>('write', input),
   tailor: (input: unknown) => server<{ summary: string | null; bullets: { id: string; text: string }[] }>('tailor', input),
   importJob: (url: string) => server<{ job_id: number; title: string; company: string; url: string; location: string; is_remote: boolean }>('import', { url }),
+  review: (body: string, email?: string | null) => server<{ ok: boolean }>('review', { body, email: email || null }),
 }
 
 export function ago(iso: string): string {

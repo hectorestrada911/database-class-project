@@ -348,40 +348,6 @@ function Ticker({ news, onOpen }: { news: News; onOpen: (jobId: number) => void 
   )
 }
 
-const SITE = 'https://database-class-project-lig4.vercel.app'
-
-const CRITIQUES = [
-  { hit: 'Icons were blank in Safari.', fix: 'The mark now loads from this site.' },
-  { hit: 'You could write the same company twice.', fix: 'One person per company, remembered.' },
-  { hit: 'Sent was another job board.', fix: 'It is the chart of where each reach went.' },
-]
-
-function ReviewBar() {
-  return (
-    <section className="border-b border-line bg-paper">
-      <div className="mx-auto flex max-w-6xl flex-col gap-5 px-6 py-4 sm:flex-row sm:items-center sm:gap-10">
-        <a href={SITE} className="flex shrink-0 items-center gap-4">
-          <img src="/leadline-qr.svg" width={112} height={112} alt="QR code that opens Leadline" className="h-28 w-28 rounded-xl bg-white p-2" />
-          <span>
-            <span className="block text-[15px] font-medium text-ink">Scan to open Leadline</span>
-            <span className="mt-1 block max-w-[14rem] text-xs leading-snug text-muted">database-class-project-lig4.vercel.app</span>
-          </span>
-        </a>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium uppercase tracking-widest text-muted">Review critiques</p>
-          <ul className="mt-2.5 space-y-1.5">
-            {CRITIQUES.map((c) => (
-              <li key={c.hit} className="text-sm leading-snug text-ink-soft">
-                <span className="text-ink">{c.hit}</span> {c.fix}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </section>
-  )
-}
-
 export default function Home() {
   const [pulse, setPulse] = useState<Pulse | null>(null)
   const [latest, setLatest] = useState<Latest>([])
@@ -447,7 +413,6 @@ export default function Home() {
 
   return (
     <div className="overflow-x-clip">
-      <ReviewBar />
       <FieldHero onOpen={openJob} paused={open !== null} />
 
       <div className="rise rise-3 mx-auto mt-16 max-w-6xl px-6 sm:mt-20">

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import { Logo } from './ui'
+import ReviewButton from './ReviewButton'
 import Paywall from './Paywall'
 import { openPaywall, usePlan } from '../lib/plan'
 import { signOut, useSession } from '../lib/auth'
@@ -87,6 +88,7 @@ export default function Layout() {
             ))}
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            <ReviewButton email={session?.user.email} />
             <div className="hidden md:block">
               <ProjectMenu />
             </div>
