@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { still, useDemo } from '../lib/demo'
+import { useVerticalPageDrag } from '../lib/drag'
 import type { Peptide } from '../lib/peptides'
 
 /**
@@ -15,6 +16,7 @@ export default function Reel({ items, at, pick, open }: {
 }) {
   const { demo: { lang }, t } = useDemo()
   const strip = useRef<HTMLDivElement>(null)
+  useVerticalPageDrag(strip)
   const placed = useRef(false)
   /** The slide the strip is travelling to on its own. The slides it passes are not reported. */
   const bound = useRef<number | null>(null)

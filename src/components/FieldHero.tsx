@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { Link } from 'react-router-dom'
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, MessageCircle, Search, X } from 'lucide-react'
 import { still, useDemo } from '../lib/demo'
+import { useVerticalPageDrag } from '../lib/drag'
 import { searchPeptides, type Peptide } from '../lib/peptides'
 import Buy from './Buy'
 import Reel from './Reel'
@@ -33,6 +34,7 @@ export default function FieldHero({
   const phone = usePhone()
   const hero = useRef<HTMLElement>(null)
   const list = useRef<HTMLDivElement>(null)
+  useVerticalPageDrag(list)
   const [held, setHeld] = useState(false)
   const [hover, setHover] = useState(false)
   const [seen, setSeen] = useState(true)
@@ -46,7 +48,7 @@ export default function FieldHero({
   const finding = searching || !!query
   // Left alone and on screen, the list walks itself.
   const walking = !still && seen && !paused && !held && !hover && !query && hits.length > 1
-  const words = t('Información para la consulta.', 'Information for the consultation.').split(' ')
+  const words = t('Consulta nuestro catálogo.', 'Browse our catalog.').split(' ')
 
   function select(item: Peptide) {
     if (item.id !== product.id) update({ active: item.id })
