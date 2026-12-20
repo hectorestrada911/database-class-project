@@ -128,13 +128,13 @@ export default function Home() {
         <div>
           <h2>{t('Qué hace.', 'What it does.')} <em>{t('Cómo actúa.', 'How it works.')}</em></h2>
           <p className="lead">{t(
-            'Cada péptido dice qué es, cómo actúa y qué se sabe hoy. Sirve para que el médico pregunte con datos, no con un nombre suelto.',
-            'Each peptide says what it is, how it acts, and what is known today. So a doctor can ask with facts, not just a name.',
+            'Cada péptido resume qué es, cómo actúa y qué se sabe hoy, para que el médico pregunte con el detalle y no solo con el nombre. El texto es de muestra hasta que Max lo apruebe.',
+            'Each peptide notes what it is, how it works, and what is known today, so a doctor can ask with the details, not just a name. The copy is a sample until Max approves it.',
           )}</p>
           <dl className="stats">
             {[
               [String(PEPTIDES.length), t('péptidos', 'peptides')],
-              [String(MIN_DOSES), t('dosis mínimo', 'dose minimum')],
+              [String(MIN_DOSES), t('mínimo de dosis', 'minimum doses')],
               [t('Efectivo', 'Cash'), t('al recibir', 'on delivery')],
             ].map(([n, label]) => (
               <div key={label}><dd>{n}</dd><dt>{label}</dt></div>
@@ -148,17 +148,17 @@ export default function Home() {
         <div>
           <h2>{t('Del chat a la entrega.', 'From chat to delivery.')}</h2>
           <p className="lead">{t(
-            'Prueba ambos lados del pedido en este dispositivo. Los precios son ficticios y los envases están vacíos.',
-            'Try both sides of an order on this device. Prices are fictional and packages are empty.',
+            'Prueba el pedido en este dispositivo. El chat, el cobro y la agenda son simulados. Los precios son ficticios y los envases están vacíos.',
+            'Try an order on this device. Chat, cash collection, and scheduling are simulated. Prices are fictional and packages are empty.',
           )}</p>
           <div className="steps">
             {[
-              { path: '/chat', Icon: MessageCircle, title: t('Escríbele a Max', 'Message Max'),
-                body: t(`Pregunta por ${product.name} en el chat de prueba.`, `Ask about ${product.name} in the demo chat.`) },
-              { path: '/checkout', Icon: Banknote, title: t('Elige dosis, clínica y horario', 'Choose doses, clinic and time'),
-                body: t('Confirma el pedido. El efectivo se paga al recibirlo.', 'Confirm the order. Pay cash on delivery.') },
-              { path: '/max', Icon: CalendarDays, title: t('Coordina la entrega como Max', 'Manage delivery as Max'),
-                body: t('Aparta el horario y registra la entrega y el cobro.', 'Reserve a slot and record delivery and cash collection.') },
+              { path: '/chat', Icon: MessageCircle, title: t('Escribe en el chat de demo', 'Write in the demo chat'),
+                body: t(`Pregunta por ${product.name}. No se envía a WhatsApp.`, `Ask about ${product.name}. Nothing is sent to WhatsApp.`) },
+              { path: '/checkout', Icon: Banknote, title: t('Elige dosis, clínica y horario', 'Choose doses, clinic, and time'),
+                body: t('Confirma un pedido de prueba. El efectivo se simula al recibirlo.', 'Confirm a demo order. Cash on delivery is simulated.') },
+              { path: '/max', Icon: CalendarDays, title: t('Abre la vista previa de admin', 'Open the admin preview'),
+                body: t('Aparta el horario y registra la entrega y el cobro de prueba.', 'Hold a slot and record the demo delivery and cash.') },
             ].map(({ path, Icon, title, body }) => (
               <Link className="row-link" key={path} to={path}>
                 <Icon /><span>{title}<small>{body}</small></span><ArrowRight />
@@ -191,8 +191,8 @@ export default function Home() {
       <Reveal className="band finale">
         <h2>{t('Max está listo.', 'Max is ready.')} <em>{t('Cuando usted lo esté.', 'When you are.')}</em></h2>
         <div className="actions">
-          <Link className="primary" to="/chat"><MessageCircle />WhatsApp</Link>
-          <Link className="secondary" to="/visit"><CalendarDays />{t('Agendar cita', 'Book a meeting')}</Link>
+          <Link className="primary" to="/chat"><MessageCircle />{t('Chat de demo', 'Demo chat')}</Link>
+          <Link className="secondary" to="/visit"><CalendarDays />{t('Cita de prueba', 'Demo call')}</Link>
         </div>
       </Reveal>
 

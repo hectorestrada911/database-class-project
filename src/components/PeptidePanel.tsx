@@ -37,12 +37,12 @@ export default function PeptidePanel({ onClose }: { onClose: () => void }) {
           </dl>
           <Buy p={p} />
           <p className="note">{t(
-            'Dosis: sin definir. Envase ilustrativo, sin producto activo. Esto no sustituye la información para prescribir.',
-            'Dose: unspecified. Illustrative packaging with no active product. This does not replace prescribing information.',
+            'Texto de muestra, pendiente de que Max apruebe las descripciones y el lenguaje médico. Dosis sin definir. Envase ilustrativo, sin producto activo. Esto no sustituye la información para prescribir.',
+            'Sample copy, waiting for Max to approve the product descriptions and medical wording. Dose unspecified. Illustrative packaging with no active product. This is not prescribing information.',
           )}</p>
           <div className="actions">
-            <Link className="secondary" to="/chat"><MessageCircle />WhatsApp</Link>
-            <Link className="secondary" to="/visit"><CalendarDays />{t('Agendar cita', 'Book meeting')}</Link>
+            <Link className="secondary" to="/chat"><MessageCircle />{t('Chat de demo', 'Demo chat')}</Link>
+            <Link className="secondary" to="/visit"><CalendarDays />{t('Cita de prueba', 'Demo call')}</Link>
           </div>
         </div>
       </article>

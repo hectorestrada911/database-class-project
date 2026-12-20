@@ -98,18 +98,18 @@ export default function Chat() {
     <section className="page split chat-page">
       <div className="chat-intro">
         <Link className="back" to="/"><ArrowLeft />{t('Catálogo', 'Catalog')}</Link>
-        <h1>{t('Habla con Max', 'Chat with Max')}</h1>
-        <p className="sub">{t('Chat de WhatsApp simulado. Solo usted ve esta conversación. No escriba datos personales.',
-          'Simulated WhatsApp chat. Only you see this conversation. Don’t enter personal data.')}</p>
+        <h1>{t('Chat de demo', 'Demo chat')}</h1>
+        <p className="sub">{t('Conversación simulada con Max. No es WhatsApp y no envía mensajes. No escriba datos personales.',
+          'A simulated conversation with Max. This is not WhatsApp and nothing is sent. Do not enter personal details.')}</p>
         <img src={p.image} alt={p.name} />
       </div>
       <div className="chat panel">
         <div className="contact">
           <Link to="/" className="mobile-back" aria-label={t('Volver', 'Back')}><ArrowLeft /></Link>
           <span className="avatar">M</span>
-          <div>Max · Pepline<small>{t('WhatsApp simulado · No envía mensajes', 'WhatsApp demo · Nothing is sent')}</small></div>
+          <div>Max · Pepline<small>{t('Chat de demo · No envía mensajes', 'Demo chat · Nothing is sent')}</small></div>
         </div>
-        <div className="history" ref={history} role="log" aria-label="WhatsApp">
+        <div className="history" ref={history} role="log" aria-label={t('Chat de demo', 'Demo chat')}>
           <div>
             <p className="bubble mine">{opening.question[lang]} <CheckCheck size={16} /></p>
             {ready && <div className="bubble">{opening.reply[lang]}
@@ -150,7 +150,7 @@ export default function Chat() {
           <button className="primary" onClick={() => { setDoses(p.id, cart[p.id] || MIN_DOSES); navigate('/checkout') }}>
             <ShoppingBag />{t('Hacer pedido', 'Place order')}
           </button>
-          <Link className="secondary" to="/visit"><CalendarDays />{t('Pedir cita', 'Meet Max')}</Link>
+          <Link className="secondary" to="/visit"><CalendarDays />{t('Cita de prueba', 'Demo call')}</Link>
         </div>
       </div>
     </section>

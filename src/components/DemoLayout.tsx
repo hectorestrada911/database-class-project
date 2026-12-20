@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { CalendarDays, LayoutGrid, MessageCircle, Package, ShoppingBag } from 'lucide-react'
+import { LayoutGrid, MessageCircle, Package, Shield, ShoppingBag } from 'lucide-react'
 import { Logo } from './ui'
 import { lines, loadDemo, storageKey, type Demo, type Translate } from '../lib/demo'
 import { MAX_DOSES, MIN_DOSES, PEPTIDES, peptideById } from '../lib/peptides'
@@ -14,11 +14,11 @@ export default function DemoLayout() {
   const t: Translate = (es, en) => demo.lang === 'es' ? es : en
   const product = peptideById(demo.active) ?? PEPTIDES[0]
   const quantity = lines(demo.cart).length
+  const admin = pathname === '/max'
   const nav = [
     { path: '/', title: t('Catálogo', 'Catalog'), icon: LayoutGrid },
-    { path: '/chat', title: 'WhatsApp', icon: MessageCircle },
+    { path: '/chat', title: t('Chat de demo', 'Demo chat'), icon: MessageCircle },
     { path: '/orders', title: t('Mis pedidos', 'My orders'), icon: Package },
-    { path: '/max', title: t('Vista de Max', 'Max’s view'), icon: CalendarDays },
   ]
 
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
@@ -62,11 +62,15 @@ export default function DemoLayout() {
         <div className="wrap bar">
           <Link to="/" aria-label="Pepline"><Logo /></Link>
           <span className="demo-tag">Demo</span>
-          <nav>
+          <nav aria-label={t('Cliente', 'Customer')}>
             {nav.map(({ path, title, icon: Icon }) => (
               <NavLink end key={path} to={path}><Icon size={20} />{title}</NavLink>
             ))}
           </nav>
+          <Link to="/max" className={`preview-admin${admin ? ' on' : ''}`} aria-current={admin ? 'page' : undefined}>
+            <Shield size={16} />
+            <span>{t('Vista previa de admin', 'Preview admin')}</span>
+          </Link>
           <div className="languages" role="group" aria-label={t('Idioma', 'Language')}>
             {(['es', 'en'] as const).map(lang => (
               <button key={lang} lang={lang} aria-pressed={demo.lang === lang} aria-label={lang === 'es' ? 'Español' : 'English'}
@@ -78,13 +82,24 @@ export default function DemoLayout() {
           </Link>
         </div>
       </header>
-      {volatile && <p role="alert" className="wrap warn">{t('Almacenamiento bloqueado. Los cambios se perderán al recargar.', 'Storage disabled. Refreshing will clear changes.')}</p>}
+      <Link to="/max" className={`preview-admin preview-admin-phone wrap${admin ? ' on' : ''}`} aria-current={admin ? 'page' : undefined}>
+        <Shield size={16} />
+        <span>{t('Vista previa de admin', 'Preview admin')}</span>
+      </Link>
+      {admin && <p className="admin-banner wrap" role="status">{t(
+        'Vista previa de admin. En una versión real haría falta iniciar sesión y permisos en el servidor. Ocultar el enlace no protege esta pantalla.',
+        'Admin preview. A real version would need sign-in and server-side permissions. Hiding the link does not protect this screen.',
+      )}</p>}
+      {volatile && <p role="alert" className="wrap warn">{t('El almacenamiento del navegador está bloqueado. Al recargar se pierden los cambios.', 'Browser storage is off. Reloading will clear these changes.')}</p>}
       <main className="wrap" key={pathname}>
         <Outlet context={{ demo, update, t, product, setDoses }} />
       </main>
       <footer className="wrap">
         <Logo />
-        <span>{t('Demo local · Imágenes ilustrativas. Sin ventas, citas ni pagos reales.', 'Local demo · Illustrative images. No real sales, appointments or payments.')}</span>
+        <span>{t(
+          'Demo local · Imágenes ilustrativas. Sin ventas, citas ni pagos reales. Contacto, descripciones y textos médicos pendientes de Max.',
+          'Local demo · Illustrative images. No real sales, appointments, or payments. Contact details, product copy, and medical wording are waiting on Max.',
+        )}</span>
       </footer>
     </div>
   )

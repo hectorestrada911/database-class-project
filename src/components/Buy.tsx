@@ -71,7 +71,7 @@ export default function Buy({ p }: { p: Peptide }) {
       <div className="buy-meta">
         <p>
           <strong>{money(p.price)}</strong>
-          <span>{t('MXN por dosis', 'MXN per dose')}</span>
+          <span>{t('MXN por dosis · muestra', 'MXN per dose · sample')}</span>
         </p>
         <small>{t(`Mínimo ${MIN_DOSES} dosis`, `Minimum ${MIN_DOSES} doses`)}</small>
       </div>

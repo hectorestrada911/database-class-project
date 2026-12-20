@@ -79,7 +79,7 @@ function Order({ r, max }: { r: Request; max: boolean }) {
         {max && r.completed && !r.paid && !visit &&
           <button className="primary" onClick={() => setConfirm('cash')}><Banknote />{t('Registrar efectivo', 'Record cash')}</button>}
         {active && !max && !r.booked && <Link className="primary" to="/max">
-          {t('Confirmar como Max', 'Confirm as Max')} <ArrowRight />
+          {t('Abrir vista previa de admin', 'Open admin preview')} <ArrowRight />
         </Link>}
         {active && !editing && <button className="cancel" onClick={() => setConfirm('cancel')}>
           {visit ? t('Cancelar cita', 'Cancel meeting') : t('Cancelar pedido', 'Cancel order')}
@@ -110,13 +110,13 @@ export default function Orders({ max = false }: { max?: boolean }) {
   return (
     <section className="page records">
       <div className="between">
-        <h1>{max ? t('Agenda de Max', 'Max’s schedule') : t('Mis pedidos y citas', 'Orders & meetings')}</h1>
-        <Link className="text-link" to={max ? '/orders' : '/max'}>
-          {max ? t('Vista médica', 'Doctor view') : t('Vista de Max', 'Max’s view')} <ArrowRight />
-        </Link>
+        <h1>{max ? t('Agenda de Max', 'Max’s schedule') : t('Mis pedidos y citas', 'Orders and calls')}</h1>
+        {max && <Link className="text-link" to="/orders">
+          {t('Volver a pedidos del cliente', 'Back to customer orders')} <ArrowRight />
+        </Link>}
       </div>
-      <p className="sub">{max ? t('Agenda la entrega y luego registra el cobro.', 'Schedule delivery, then record cash separately.') :
-        t('Dra. Vega · Las solicitudes de prueba solo se guardan en este navegador.', 'Dr. Vega · Demo requests are saved only in this browser.')}</p>
+      <p className="sub">{max ? t('Vista previa de admin. Agenda la entrega y luego registra el cobro de prueba.', 'Admin preview. Schedule the delivery, then record the demo cash separately.') :
+        t('Dra. Vega · Los pedidos y citas de prueba solo se guardan en este navegador.', 'Dr. Vega · Demo orders and calls are saved only in this browser.')}</p>
       {max && <>
         <div className="ledger">
           <div><small>{t('Por cobrar', 'Cash due')} · MXN</small><Num v={sum(due)} prefix="$" /></div>
@@ -130,8 +130,8 @@ export default function Orders({ max = false }: { max?: boolean }) {
       </>}
       {!visible.length ? <div className="empty">
         <p>{requests.length ? t('No hay solicitudes en esta vista.', 'No requests in this view.') :
-          t('Aún no hay pedidos ni citas. Empieza con un mensaje a Max.', 'No orders or meetings yet. Start with a message to Max.')}</p>
-        <Link className="primary" to={requests.length ? '/' : '/chat'}>{requests.length ? t('Ver catálogo', 'View catalog') : t('Abrir chat', 'Open chat')}<ArrowRight /></Link>
+          t('Aún no hay pedidos ni citas de prueba. Empieza en el chat de demo.', 'No demo orders or calls yet. Start in the demo chat.')}</p>
+        <Link className="primary" to={requests.length ? '/' : '/chat'}>{requests.length ? t('Ver catálogo', 'View catalog') : t('Abrir chat de demo', 'Open demo chat')}<ArrowRight /></Link>
       </div> : <div className="orders">
         {visible.map(r => <Order key={`${r.id}-${r.booked?.day}-${r.booked?.time}`} r={r} max={max} />)}
       </div>}

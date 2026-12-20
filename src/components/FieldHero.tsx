@@ -46,7 +46,7 @@ export default function FieldHero({
   const finding = searching || !!query
   // Left alone and on screen, the list walks itself.
   const walking = !still && seen && !paused && !held && !hover && !query && hits.length > 1
-  const words = t('¿Qué péptido buscas?', 'Which peptide are you after?').split(' ')
+  const words = t('¿Qué péptido buscas?', 'Which peptide are you looking for?').split(' ')
 
   function select(item: Peptide) {
     if (item.id !== product.id) update({ active: item.id })
@@ -90,8 +90,8 @@ export default function FieldHero({
       </h1>
       <p className="lead rise rise-2">{phone
         ? t('Pedido desde 10 dosis. Efectivo al recibir.', 'Orders from 10 doses. Cash on delivery.')
-        : t('Más información para la consulta, pedido desde 10 dosis y entrega en clínica. El efectivo se cobra al recibir.',
-          'More information for the consult, orders from 10 doses, and delivery to the clinic. Cash is collected on arrival.')}</p>
+        : t('Notas para la consulta, pedido desde 10 dosis y entrega en clínica. El efectivo se cobra al recibir.',
+          'Notes for the consultation, orders from 10 doses, and delivery to the clinic. Cash is collected on arrival.')}</p>
       <div className="catalog">
         <div className="picker">
           {(!phone || finding) && <div className="lookup">
@@ -161,10 +161,10 @@ export default function FieldHero({
             {!phone && <p className="use row-in" style={{ '--i': 3 } as CSSProperties}>{p.use[lang]}</p>}
             <div className="row-in" style={{ '--i': 4 } as CSSProperties}><Buy p={p} /></div>
             <div className="links row-in" style={{ '--i': 5 } as CSSProperties}>
-              <Link className="text-link" to="/chat"><MessageCircle />{t('Preguntar por WhatsApp', 'Ask on WhatsApp')}</Link>
+              <Link className="text-link" to="/chat"><MessageCircle />{t('Preguntar en el chat de demo', 'Ask in the demo chat')}</Link>
               <button className="text-link" onClick={onDetails}>{t('Más información', 'More information')}</button>
             </div>
-            <Link className="visit-link" to="/visit"><CalendarDays />{t('Agendar una cita con Max', 'Book a meeting with Max')}</Link>
+            <Link className="visit-link" to="/visit"><CalendarDays />{t('Pedir una cita de prueba con Max', 'Request a demo call with Max')}</Link>
           </div>
         </article>}
       </div>

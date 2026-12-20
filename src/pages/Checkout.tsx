@@ -18,7 +18,7 @@ export function Schedule({ slot, change, except }: { slot: Slot; change: (slot: 
         </select>
       </label>
       {!available(demo.requests, slot, except) && <small role="alert" className="warn">
-        {t('Horario no disponible. Elige otra fecha u hora.', 'Slot unavailable. Pick another date or time.')}
+        {t('Ese horario no está libre. Elige otra fecha u hora.', 'That time is taken. Pick another date or time.')}
       </small>}
     </div>
   )
@@ -42,9 +42,9 @@ export default function Checkout({ visit = false }: { visit?: boolean }) {
   return (
     <section className="page review">
       {back}
-      <h1>{visit ? t('Cita con Max', 'Meet with Max') : t('Revisa tu pedido', 'Review your order')}</h1>
-      <p className="sub">{visit ? t('Simulación de una llamada de 15 minutos. No es una consulta médica.', 'Simulated 15-minute call. Not a medical consultation.') :
-        t('Demo · Envases vacíos y precios ficticios. Mínimo 10 dosis por producto.', 'Demo · Empty packages and fictional prices. Minimum 10 doses per product.')}</p>
+      <h1>{visit ? t('Cita de prueba con Max', 'Demo call with Max') : t('Revisa tu pedido', 'Review your order')}</h1>
+      <p className="sub">{visit ? t('Simulación de una llamada de 15 minutos. No se agenda una cita real y no es una consulta médica.', 'A simulated 15-minute call. No real appointment is booked, and this is not a medical consultation.') :
+        t('Pedido de prueba · Envases vacíos y precios ficticios. Mínimo 10 dosis por producto. No hay cobro real.', 'Demo order · Empty packages and fictional prices. Minimum 10 doses per product. No real charge.')}</p>
       <form className="split checkout" onSubmit={e => {
         e.preventDefault()
         if (!available(demo.requests, slot)) return
@@ -88,7 +88,7 @@ export default function Checkout({ visit = false }: { visit?: boolean }) {
           <Schedule slot={slot} change={setSlot} />
         </div>
         <aside className="panel stack">
-          <h2>{visit ? t('Videollamada', 'Video call') : t('Efectivo al recibir', 'Cash on delivery')}</h2>
+          <h2>{visit ? t('Videollamada de prueba', 'Demo video call') : t('Efectivo al recibir', 'Cash on delivery')}</h2>
           <p className="icon-note"><CalendarDays />{slot.day && slotLabel(slot, demo.lang)}</p>
           {!visit && <p className="icon-note"><Banknote />{t('Paga al recibir. Sin anticipo.', 'Pay on delivery. No deposit.')}</p>}
           <div className="between price">
@@ -96,9 +96,9 @@ export default function Checkout({ visit = false }: { visit?: boolean }) {
             <strong>{visit ? t('Sin costo', 'Free') : <><Num v={total(demo.cart)} prefix="$" /> MXN</>}</strong>
           </div>
           <button type="submit" className="primary" disabled={!available(demo.requests, slot)}>
-            {visit ? t('Solicitar cita', 'Request meeting') : t('Confirmar pedido', 'Confirm order')} <ArrowRight />
+            {visit ? t('Solicitar cita de prueba', 'Request demo call') : t('Confirmar pedido de prueba', 'Confirm demo order')} <ArrowRight />
           </button>
-          <small>{t('Max confirma el horario desde su agenda en esta demo.', 'Max confirms the time from his schedule in this demo.')}</small>
+          <small>{t('En esta demo, Max confirma el horario desde la vista previa de admin.', 'In this demo, Max confirms the time from the admin preview.')}</small>
         </aside>
       </form>
     </section>

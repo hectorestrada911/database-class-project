@@ -37,6 +37,14 @@
   nav a { min-height: 44px; color: var(--dim); justify-content: center; }
   nav a.active, nav a:hover, .success { color: var(--accent); }
   nav svg, .mobile-back { display: none; }
+  .preview-admin {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px;
+    border: 1px solid var(--edge); border-radius: 999px; color: var(--dim); font-size: 12px; font-weight: 500; white-space: nowrap;
+  }
+  .preview-admin:hover, .preview-admin.on { color: var(--color-ink); border-color: #55575d; }
+  .preview-admin svg { width: 14px; height: 14px; }
+  .preview-admin-phone { display: none; }
+  .admin-banner { margin-top: 14px; padding: 10px 0 0; font-size: 13px; line-height: 1.5; color: #f0c485; }
   .languages { gap: 2px; }
   .languages button { font-size: 13px; font-weight: 500; width: 38px; height: 42px; color: var(--dim); }
   .languages [aria-pressed=true] { color: white; text-decoration: underline var(--accent) 2px; text-underline-offset: 6px; }
@@ -114,7 +122,7 @@
   .links { justify-content: space-between; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
 
   .buy { display: grid; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--edge); }
-  .buy-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .buy-meta { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px 12px; }
   .buy-meta p { display: flex; align-items: baseline; gap: 8px; }
   .buy-meta strong { font-size: 22px; letter-spacing: -.03em; }
   .buy-meta span, .buy-meta small { color: var(--dim); font-size: 13px; }
@@ -306,11 +314,14 @@ body:has(.demo dialog[open]) { overflow: hidden; }
     .languages { margin-left: auto; }
     .demo-tag { padding-left: 10px; }
     .bag { width: 38px; height: 38px; }
-    nav { position: fixed; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; background: #101113fc; border-top: 1px solid var(--edge); height: var(--bottom); padding-bottom: env(safe-area-inset-bottom); }
+    .bar .preview-admin { display: none; }
+    .preview-admin-phone { display: flex; justify-content: center; margin-top: 8px; min-height: 36px; }
+    .admin-banner { margin-top: 10px; font-size: 12px; }
+    nav { position: fixed; inset: auto 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; background: #101113fc; border-top: 1px solid var(--edge); height: var(--bottom); padding-bottom: env(safe-area-inset-bottom); }
     .top { backdrop-filter: none; background: #0a0a0b; }
     nav a { flex-direction: column; gap: 4px; font-size: clamp(11px, 3.1vw, 13px); height: 100%; }
     nav svg { display: block; }
-    .hero, .page { padding-top: 24px; }
+    .hero, .page { padding-top: 16px; }
     .hero h1 { font-size: clamp(2.5rem, 12.3vw, 3.5rem); line-height: 1.02; max-width: none; }
     .hero .lead { font-size: 15px; margin-top: 10px; }
     .catalog, .split { grid-template-columns: minmax(0, 1fr); }
@@ -332,7 +343,7 @@ body:has(.demo dialog[open]) { overflow: hidden; }
     /* The photos run edge to edge and fade into the page, with the name set on the fade. */
     .product { margin-inline: -16px; border: 0; border-radius: 0; background: none; overflow: visible; }
     .reel {
-      --stage: max(200px, min(68vw, 38dvh));
+      --stage: max(188px, min(58vw, 32dvh));
       display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
     }
     .slide { position: relative; flex: none; width: 100%; scroll-snap-align: center; scroll-snap-stop: always; }
@@ -375,13 +386,13 @@ body:has(.demo dialog[open]) { overflow: hidden; }
     .back { margin-bottom: 8px; }
     .chat-intro, &:has(.chat-page) footer { display: none; }
     .chat-page { padding: 0; margin-inline: -16px; }
-    .chat { border: none; border-radius: 0; padding: 0; height: calc(100dvh - var(--bottom) - var(--nav) - 1px); min-height: 350px; }
+    .chat { border: none; border-radius: 0; padding: 0; height: calc(100dvh - var(--bottom) - var(--nav) - 45px); min-height: 350px; }
     .contact { padding: 10px 14px; gap: 10px; }
     .mobile-back { display: flex; align-items: center; height: 42px; }
     .history { padding: 14px; }
     .bubble { max-width: 94%; }
     .chat .actions { margin: 10px 14px; }
-    .review .back, .records > .between .text-link { display: none; }
+    .review .back { display: none; }
     .checkout { margin-top: 6px; gap: 14px; }
     .checkout label { margin-top: 10px; gap: 4px; }
     .checkout aside { margin-top: 0; gap: 10px; }
