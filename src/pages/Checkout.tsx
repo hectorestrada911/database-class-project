@@ -44,7 +44,7 @@ export default function Checkout({ visit = false }: { visit?: boolean }) {
       {back}
       <h1>{visit ? t('Cita de prueba con Max', 'Demo call with Max') : t('Revisa tu pedido', 'Review your order')}</h1>
       <p className="sub">{visit ? t('Simulación de una llamada de 15 minutos. No se agenda una cita real y no es una consulta médica.', 'A simulated 15-minute call. No real appointment is booked, and this is not a medical consultation.') :
-        t('Pedido de prueba · Envases vacíos y precios ficticios. Mínimo 10 dosis por producto. No hay cobro real.', 'Demo order · Empty packages and fictional prices. Minimum 10 doses per product. No real charge.')}</p>
+        t('Pedido de prueba · Envases vacíos y precios ficticios. La cantidad empieza en 10 y se puede bajar. No hay cobro real.', 'Demo order · Empty packages and fictional prices. Quantity starts at 10 and can be lowered. No real charge.')}</p>
       <form className="split checkout" onSubmit={e => {
         e.preventDefault()
         if (!available(demo.requests, slot)) return

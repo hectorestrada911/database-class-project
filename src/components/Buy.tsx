@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Minus, Plus } from 'lucide-react'
 import { money, still, useDemo } from '../lib/demo'
-import { MAX_DOSES, MIN_DOSES, type Peptide } from '../lib/peptides'
+import { DEFAULT_DOSES, MAX_DOSES, MIN_DOSES, type Peptide } from '../lib/peptides'
 
 /** A number that runs to its new value instead of jumping. */
 export function Num({ v, prefix = '' }: { v: number; prefix?: string }) {
@@ -31,7 +31,7 @@ export function Num({ v, prefix = '' }: { v: number; prefix?: string }) {
 
 const clamp = (n: number) => Math.min(MAX_DOSES, Math.max(MIN_DOSES, Math.round(n) || MIN_DOSES))
 
-/** Dose count with a floor of `MIN_DOSES`. The field can be typed into; Enter or blur commits. */
+/** Dose count from `MIN_DOSES` to `MAX_DOSES`. The field can be typed into; Enter or blur commits. */
 export function Doses({ value, change, name }: { value: number; change: (n: number) => void; name: string }) {
   const { t } = useDemo()
   const [draft, setDraft] = useState(String(value))
@@ -57,13 +57,13 @@ export function Doses({ value, change, name }: { value: number; change: (n: numb
   )
 }
 
-/** Price per dose, the 10-dose floor, and the button that puts this product in the cart. */
+/** Price per dose, a starting quantity of 10, and the button that puts this product in the cart. */
 export default function Buy({ p }: { p: Peptide }) {
   const { demo, setDoses, t } = useDemo()
   const navigate = useNavigate()
   const inCart = demo.cart[p.id] || 0
-  const [doses, setLocal] = useState(inCart || MIN_DOSES)
-  useEffect(() => setLocal(inCart || MIN_DOSES), [p.id, inCart])
+  const [doses, setLocal] = useState(inCart || DEFAULT_DOSES)
+  useEffect(() => setLocal(inCart || DEFAULT_DOSES), [p.id, inCart])
   const amount = p.price * doses
   const same = inCart === doses
   return (
@@ -73,7 +73,7 @@ export default function Buy({ p }: { p: Peptide }) {
           <strong>{money(p.price)}</strong>
           <span>{t('MXN por dosis · muestra', 'MXN per dose · sample')}</span>
         </p>
-        <small>{t(`Mínimo ${MIN_DOSES} dosis`, `Minimum ${MIN_DOSES} doses`)}</small>
+        <small>{t(`Desde ${MIN_DOSES} dosis`, `From ${MIN_DOSES} dose`)}</small>
       </div>
       <Doses value={doses} change={setLocal} name={p.name} />
       {same

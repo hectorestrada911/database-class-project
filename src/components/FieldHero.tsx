@@ -91,9 +91,9 @@ export default function FieldHero({
         ))}
       </h1>
       <p className="lead rise rise-2">{phone
-        ? t('Pedido desde 10 dosis. Efectivo al recibir.', 'Orders from 10 doses. Cash on delivery.')
-        : t('Pedido desde 10 dosis y entrega en clínica. El efectivo se cobra al recibir.',
-          'Orders from 10 doses, delivered to the clinic. Cash is collected on arrival.')}</p>
+        ? t('Empieza en 10 dosis. Efectivo al recibir.', 'Starts at 10 doses. Cash on delivery.')
+        : t('El pedido empieza en 10 dosis y se entrega en clínica. El efectivo se cobra al recibir.',
+          'Orders start at 10 doses and are delivered to the clinic. Cash is collected on arrival.')}</p>
       <div className="catalog">
         <div className="picker">
           {(!phone || finding) && <div className="lookup">

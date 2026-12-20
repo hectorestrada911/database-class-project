@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, CalendarDays, CheckCheck, Send, ShoppingBag } from 'lucide-react'
 import { money, still, useDemo } from '../lib/demo'
-import { MIN_DOSES, both, type Text } from '../lib/peptides'
+import { DEFAULT_DOSES, both, type Text } from '../lib/peptides'
 
 type Exchange = { question: Text; reply: Text }
 
@@ -25,8 +25,8 @@ export default function Chat() {
       match: /precio|cu[aá]nto|vale|cost|price|how much/,
       question: both('¿En cuánto sale?', 'How much is it?'),
       reply: both(
-        `${price} por dosis. El mínimo es ${MIN_DOSES} dosis, o sea ${money(p.price * MIN_DOSES)} MXN, con la entrega.`,
-        `${price} per dose. The minimum is ${MIN_DOSES} doses, so ${money(p.price * MIN_DOSES)} MXN, delivery included.`,
+        `${price} por dosis. El pedido empieza en ${DEFAULT_DOSES} dosis, o sea ${money(p.price * DEFAULT_DOSES)} MXN, y se puede ajustar.`,
+        `${price} per dose. The order starts at ${DEFAULT_DOSES} doses, so ${money(p.price * DEFAULT_DOSES)} MXN, and the quantity can be changed.`,
       ),
     },
     {
@@ -147,7 +147,7 @@ export default function Chat() {
           <button className="primary" disabled={!draft.trim() || busy} aria-label={t('Enviar', 'Send')}><Send /></button>
         </form>
         <div className="actions">
-          <button className="primary" onClick={() => { setDoses(p.id, cart[p.id] || MIN_DOSES); navigate('/checkout') }}>
+          <button className="primary" onClick={() => { setDoses(p.id, cart[p.id] || DEFAULT_DOSES); navigate('/checkout') }}>
             <ShoppingBag />{t('Hacer pedido', 'Place order')}
           </button>
           <Link className="secondary" to="/visit"><CalendarDays />{t('Cita de prueba', 'Demo call')}</Link>

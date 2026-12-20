@@ -5,7 +5,7 @@ import FieldHero from '../components/FieldHero'
 import PeptidePanel from '../components/PeptidePanel'
 import Tracker from '../components/Tracker'
 import { money, still, steps, useDemo } from '../lib/demo'
-import { MIN_DOSES, PEPTIDES } from '../lib/peptides'
+import { DEFAULT_DOSES, PEPTIDES } from '../lib/peptides'
 
 function Reveal({ className = '', children }: { className?: string; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null)
@@ -78,10 +78,10 @@ function Ticket() {
       </header>
       <p className="ticket-line">
         <img src={sample.image} alt="" />
-        <span>{sample.name}<small>{MIN_DOSES} {t('dosis', 'doses')} · {money(sample.price * MIN_DOSES)}</small></span>
+        <span>{sample.name}<small>{DEFAULT_DOSES} {t('dosis', 'doses')} · {money(sample.price * DEFAULT_DOSES)}</small></span>
       </p>
       <Tracker labels={labels} at={at} />
-      <p className="ticket-cash">{t('Efectivo al recibir', 'Cash on delivery')} · {money(sample.price * MIN_DOSES)} MXN</p>
+      <p className="ticket-cash">{t('Efectivo al recibir', 'Cash on delivery')} · {money(sample.price * DEFAULT_DOSES)} MXN</p>
     </article>
   )
 }
@@ -134,7 +134,7 @@ export default function Home() {
           <dl className="stats">
             {[
               [String(PEPTIDES.length), t('péptidos', 'peptides')],
-              [String(MIN_DOSES), t('mínimo de dosis', 'minimum doses')],
+              [String(DEFAULT_DOSES), t('dosis al inicio', 'starting doses')],
               [t('Efectivo', 'Cash'), t('al recibir', 'on delivery')],
             ].map(([n, label]) => (
               <div key={label}><dd>{n}</dd><dt>{label}</dt></div>

@@ -2,8 +2,9 @@ export type Language = 'es' | 'en'
 export type Text = Record<Language, string>
 export const both = (es: string, en: string): Text => ({ es, en })
 
-/** The smallest order Max takes for one product, and the most the stepper allows. */
-export const MIN_DOSES = 10
+/** The quantity a product starts at, the smallest the stepper allows, and the most it allows. */
+export const DEFAULT_DOSES = 10
+export const MIN_DOSES = 1
 export const MAX_DOSES = 500
 
 // Placeholder catalog. Prices are sample MXN amounts per dose, and the size of a dose is not defined yet.
