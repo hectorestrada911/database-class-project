@@ -311,27 +311,55 @@ body:has(.demo dialog[open]) { overflow: hidden; }
     nav a { flex-direction: column; gap: 4px; font-size: clamp(11px, 3.1vw, 13px); height: 100%; }
     nav svg { display: block; }
     .hero, .page { padding-top: 24px; }
-    .hero h1 { font-size: clamp(2.15rem, 9vw, 2.8rem); max-width: none; }
+    .hero h1 { font-size: clamp(2.5rem, 12.3vw, 3.5rem); line-height: 1.02; max-width: none; }
     .hero .lead { font-size: 15px; margin-top: 10px; }
     .catalog, .split { grid-template-columns: minmax(0, 1fr); }
-    .catalog { gap: 14px; margin-top: 18px; }
-    .lookup { max-width: unset; height: 44px; }
-    .choices { display: flex; overflow-x: auto; gap: 8px; font-size: 16px; margin: 12px -16px 0; padding: 3px 16px; letter-spacing: -.02em; }
-    .choices .line { overflow: visible; margin: 0; padding-bottom: 0; }
-    .choices button { flex: 0 0 auto; width: auto; white-space: nowrap; border: 1px solid #333639; border-radius: 30px; padding: 0 14px; height: 42px; }
-    .choices .field, .choices button:hover > .field { color: #bec1c5; }
-    .choices .field-fill, .choices .wait { display: none; }
-    .choices button[aria-pressed=true] { background: var(--color-ink); color: black; }
-    .choices button[aria-pressed=true] .field { color: black; }
+    .catalog { gap: 4px; margin-top: 18px; }
+
+    /* The names keep their display type and run in one row that scrolls off the right edge. */
+    .picker { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+    .lookup { grid-column: 1 / -1; max-width: none; height: 46px; margin-bottom: 10px; }
+    .find { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--edge); border-radius: 50%; color: var(--dim); }
+    .find[aria-expanded=true] { color: var(--color-ink); border-color: #55575d; }
+    .choices {
+      display: flex; gap: 22px; overflow-x: auto; scroll-behavior: smooth;
+      margin: 0 -16px 0 0; padding: 0 52px 0 20px; font-size: 1.9rem;
+      mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 48px), transparent);
+    }
+    .choices button { flex: none; width: auto; min-height: 48px; white-space: nowrap; }
     .choices svg { display: none; }
-    .panel, .product { border-radius: 18px; }
-    .product-body, .panel { padding: 16px; }
-    .product-body { padding-bottom: 8px; }
+
+    /* The photos run edge to edge and fade into the page, with the name set on the fade. */
+    .product { margin-inline: -16px; border: 0; border-radius: 0; background: none; overflow: visible; }
+    .reel {
+      --stage: max(200px, min(68vw, 38dvh));
+      display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+    }
+    .slide { position: relative; flex: none; width: 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+    .slide button { display: block; width: 100%; }
+    .slide img { display: block; width: 100%; height: var(--stage); object-fit: cover; }
+    .slide::before, .slide::after { content: ''; position: absolute; inset-inline: 0; pointer-events: none; }
+    .slide::before { top: 0; height: 16%; background: linear-gradient(var(--color-cream), transparent); }
+    .slide::after { bottom: 0; height: 46%; background: linear-gradient(transparent, rgb(10 10 11 / .6) 58%, var(--color-cream)); }
+    .caption {
+      position: absolute; inset: auto 16px 2px; z-index: 1; pointer-events: none;
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 12px;
+    }
+    .caption h2 { font-size: 2.6rem; line-height: 1; }
+    .caption .status { padding-bottom: 5px; }
+    .caption .sub { grid-column: 1 / -1; margin-top: 4px; font-size: 15px; line-height: 1.4; color: #c4c7cc; }
+
+    .panel { border-radius: 18px; padding: 16px; }
+    .product-body { padding: 16px 16px 8px; }
     .product-body h2 { font-size: 29px; }
-    .photo img { max-height: 270px; object-fit: contain; background: #070807; }
-    .arrows { bottom: 10px; right: 10px; gap: 6px; }
-    .arrows button { width: 39px; height: 39px; }
+    .hero .product-body { padding: 12px 16px 0; }
     .does { font-size: 15px; margin-top: 10px; }
+    .hero .does { font-size: 16px; margin-top: 0; min-height: 4.65em; }
+    .buy { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; margin-top: 14px; padding-top: 14px; }
+    .buy-meta { grid-column: 1 / -1; }
+    .buy .doses button { width: 38px; }
+    .buy .doses label { min-width: 4.6rem; }
+    .buy .primary { padding-inline: 10px; }
     .strip { margin-top: 28px; gap: 12px; }
     .strip > p { display: none; }
     .band { margin-top: 52px; }
@@ -378,4 +406,5 @@ body:has(.demo dialog[open]) { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   .demo .photo-now, .demo .typing i { animation: none; }
+  .demo .choices { scroll-behavior: auto; }
 }

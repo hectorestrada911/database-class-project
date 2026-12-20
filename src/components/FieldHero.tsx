@@ -1,12 +1,25 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, MessageCircle, Search, X } from 'lucide-react'
 import { still, useDemo } from '../lib/demo'
 import { searchPeptides, type Peptide } from '../lib/peptides'
 import Buy from './Buy'
+import Reel from './Reel'
 
 const WAIT = 6000
 const canHover = typeof matchMedia !== 'undefined' && matchMedia('(hover: hover)').matches
+const phoneQuery = typeof matchMedia === 'undefined' ? null : matchMedia('(max-width: 760px)')
+
+/** True at phone width, where the photos are a strip to drag and the search stays folded away. */
+function usePhone() {
+  return useSyncExternalStore(
+    notify => {
+      phoneQuery?.addEventListener('change', notify)
+      return () => phoneQuery?.removeEventListener('change', notify)
+    },
+    () => !!phoneQuery?.matches,
+  )
+}
 
 export default function FieldHero({
   query, setQuery, paused, onDetails,
@@ -17,19 +30,33 @@ export default function FieldHero({
   onDetails: () => void
 }) {
   const { demo: { lang }, product, update, t } = useDemo()
+  const phone = usePhone()
+  const hero = useRef<HTMLElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const [held, setHeld] = useState(false)
   const [hover, setHover] = useState(false)
+  const [seen, setSeen] = useState(true)
+  const [searching, setSearching] = useState(false)
   const [under, setUnder] = useState<Peptide | null>(null)
   const shown = useRef(product)
   const hits = searchPeptides(query)
   const p = hits.includes(product) ? product : hits[0]
   const index = hits.indexOf(p)
+  const next = hits[(index + 1) % hits.length]?.id
+  const finding = searching || !!query
+  // Left alone and on screen, the list walks itself.
+  const walking = !still && seen && !paused && !held && !hover && !query && hits.length > 1
   const words = t('¿Qué péptido buscas?', 'Which peptide are you after?').split(' ')
 
   function select(item: Peptide) {
     if (item.id !== product.id) update({ active: item.id })
   }
+
+  useEffect(() => {
+    const io = new IntersectionObserver(([entry]) => setSeen(entry.isIntersecting))
+    io.observe(hero.current!)
+    return () => io.disconnect()
+  }, [])
 
   useEffect(() => {
     if (shown.current.id === p?.id) return
@@ -40,15 +67,10 @@ export default function FieldHero({
   }, [p])
 
   useEffect(() => {
-    if (still || paused || held || hover || query || !p || hits.length < 2) return
-    const id = window.setTimeout(() => {
-      const i = hits.findIndex(item => item.id === p.id)
-      update({ active: hits[(i + 1) % hits.length].id })
-    }, WAIT)
+    if (!walking || !next) return
+    const id = window.setTimeout(() => update({ active: next }), WAIT)
     return () => clearTimeout(id)
-    // `hits` is derived from `query`, so the query string is the stable dependency.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p?.id, paused, held, hover, query])
+  }, [walking, next, update])
 
   useLayoutEffect(() => {
     const button = list.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]')
@@ -58,7 +80,7 @@ export default function FieldHero({
   }, [p, query])
 
   return (
-    <section className="hero" onPointerDown={() => setHeld(true)} onKeyDown={() => setHeld(true)}>
+    <section className="hero" ref={hero} onPointerDown={() => setHeld(true)} onKeyDown={() => setHeld(true)}>
       <h1>
         {words.map((word, i) => (
           <span key={`${word}-${i}`} className="word" style={{ '--i': i } as CSSProperties}>
@@ -66,15 +88,15 @@ export default function FieldHero({
           </span>
         ))}
       </h1>
-      <p className="lead rise rise-2">{t(
-        'Más información para la consulta, pedido desde 10 dosis y entrega en clínica. El efectivo se cobra al recibir.',
-        'More information for the consult, orders from 10 doses, and delivery to the clinic. Cash is collected on arrival.',
-      )}</p>
+      <p className="lead rise rise-2">{phone
+        ? t('Pedido desde 10 dosis. Efectivo al recibir.', 'Orders from 10 doses. Cash on delivery.')
+        : t('Más información para la consulta, pedido desde 10 dosis y entrega en clínica. El efectivo se cobra al recibir.',
+          'More information for the consult, orders from 10 doses, and delivery to the clinic. Cash is collected on arrival.')}</p>
       <div className="catalog">
         <div className="picker">
-          <div className="lookup">
+          {(!phone || finding) && <div className="lookup">
             <Search size={19} />
-            <input type="search" value={query} aria-label={t('Buscar péptido', 'Search peptides')}
+            <input type="search" value={query} autoFocus={phone} aria-label={t('Buscar péptido', 'Search peptides')}
               placeholder={t('Buscar por nombre o alias', 'Search by name or alias')}
               onChange={e => {
                 const q = e.target.value
@@ -84,8 +106,13 @@ export default function FieldHero({
               }}
               onKeyDown={e => { if (e.key === 'Enter' && p) { select(p); e.currentTarget.blur() } }}
             />
-            {query && <button aria-label={t('Borrar', 'Clear')} onClick={() => setQuery('')}><X size={18} /></button>}
-          </div>
+            {!phone && query && <button aria-label={t('Borrar', 'Clear')} onClick={() => setQuery('')}><X size={18} /></button>}
+          </div>}
+          {phone && <button className="find" aria-expanded={finding}
+            aria-label={finding ? t('Cerrar búsqueda', 'Close search') : t('Buscar péptido', 'Search peptides')}
+            onClick={() => { setQuery(''); setSearching(!finding) }}>
+            {finding ? <X size={18} /> : <Search size={18} />}
+          </button>}
           <div className="choices no-scrollbar" ref={list}
             onPointerEnter={() => canHover && setHover(true)}
             onPointerLeave={() => canHover && setHover(false)}>
@@ -100,7 +127,7 @@ export default function FieldHero({
                   <span className="field" data-on={on}>
                     {item.name}
                     <span aria-hidden className="field-fill">{item.name}</span>
-                    {on && !held && !hover && !paused && !query && !still &&
+                    {on && walking &&
                       <span key={item.id} aria-hidden className="fill-across wait" style={{ '--wait': `${WAIT}ms` } as CSSProperties} />}
                   </span>
                   <ArrowRight />
@@ -113,7 +140,7 @@ export default function FieldHero({
           <h2>{t('Sin resultados', 'No matches')}</h2>
           <button className="secondary" onClick={() => setQuery('')}>{t('Ver todo el catálogo', 'Show all peptides')}</button>
         </div> : <article className="product">
-          <div className="photo">
+          {phone ? <Reel items={hits} at={index} pick={select} open={onDetails} /> : <div className="photo">
             <button onClick={onDetails} aria-label={t('Ampliar imagen', 'Enlarge image')}>
               {under && <img className="photo-under" src={under.image} alt="" width="636" height="356" />}
               <img key={p.id} className="photo-now" src={p.image} alt={`Pepline · ${p.name}`} width="636" height="356" fetchPriority="high" />
@@ -122,14 +149,16 @@ export default function FieldHero({
               <button aria-label={t('Anterior', 'Previous')} onClick={() => select(hits[(index + hits.length - 1) % hits.length])}><ChevronLeft /></button>
               <button aria-label={t('Siguiente', 'Next')} onClick={() => select(hits[(index + 1) % hits.length])}><ChevronRight /></button>
             </div>}
-          </div>
+          </div>}
           <div className="product-body" key={p.id}>
-            <div className="between row-in" style={{ '--i': 0 } as CSSProperties}>
-              <h2>{p.name}</h2><span className="status">{p.category[lang]}</span>
-            </div>
-            <p className="sub row-in" style={{ '--i': 1 } as CSSProperties}>{p.title[lang]}</p>
+            {!phone && <>
+              <div className="between row-in" style={{ '--i': 0 } as CSSProperties}>
+                <h2>{p.name}</h2><span className="status">{p.category[lang]}</span>
+              </div>
+              <p className="sub row-in" style={{ '--i': 1 } as CSSProperties}>{p.title[lang]}</p>
+            </>}
             <p className="does row-in" style={{ '--i': 2 } as CSSProperties}>{p.does[lang]}</p>
-            <p className="use row-in" style={{ '--i': 3 } as CSSProperties}>{p.use[lang]}</p>
+            {!phone && <p className="use row-in" style={{ '--i': 3 } as CSSProperties}>{p.use[lang]}</p>}
             <div className="row-in" style={{ '--i': 4 } as CSSProperties}><Buy p={p} /></div>
             <div className="links row-in" style={{ '--i': 5 } as CSSProperties}>
               <Link className="text-link" to="/chat"><MessageCircle />{t('Preguntar por WhatsApp', 'Ask on WhatsApp')}</Link>

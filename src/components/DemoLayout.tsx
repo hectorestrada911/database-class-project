@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { CalendarDays, LayoutGrid, MessageCircle, Package, ShoppingBag } from 'lucide-react'
 import { Logo } from './ui'
@@ -8,6 +8,7 @@ import '../demo.css'
 
 export default function DemoLayout() {
   const [demo, setDemo] = useState(loadDemo)
+  const latest = useRef(demo)
   const [volatile, setVolatile] = useState(false)
   const { pathname } = useLocation()
   const t: Translate = (es, en) => demo.lang === 'es' ? es : en
@@ -27,24 +28,29 @@ export default function DemoLayout() {
   }, [demo.lang])
   useEffect(() => {
     function sync(event: StorageEvent) {
-      if (event.key === storageKey) setDemo(loadDemo())
+      if (event.key !== storageKey) return
+      latest.current = loadDemo()
+      setDemo(latest.current)
     }
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
   }, [])
 
-  function update(change: Partial<Demo>) {
-    const next = { ...demo, ...change }
+  // Changes are applied to the newest state, not to the one a caller saw when it rendered.
+  // A timer that fires late, like the catalog walking itself, must not undo what happened since.
+  const update = useCallback((change: Partial<Demo>) => {
+    const next = { ...latest.current, ...change }
+    latest.current = next
     setDemo(next)
     try {
       localStorage.setItem(storageKey, JSON.stringify(next))
     } catch {
       setVolatile(true)
     }
-  }
+  }, [])
 
   function setDoses(id: string, doses: number) {
-    const cart = { ...demo.cart }
+    const cart = { ...latest.current.cart }
     if (doses <= 0) delete cart[id]
     else cart[id] = Math.min(MAX_DOSES, Math.max(MIN_DOSES, Math.round(doses)))
     update({ cart, active: id })
