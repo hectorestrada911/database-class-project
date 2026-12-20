@@ -46,7 +46,7 @@ export default function FieldHero({
   const finding = searching || !!query
   // Left alone and on screen, the list walks itself.
   const walking = !still && seen && !paused && !held && !hover && !query && hits.length > 1
-  const words = t('¿Qué péptido buscas?', 'Which peptide are you looking for?').split(' ')
+  const words = t('Información para la consulta.', 'Information for the consultation.').split(' ')
 
   function select(item: Peptide) {
     if (item.id !== product.id) update({ active: item.id })
@@ -90,8 +90,8 @@ export default function FieldHero({
       </h1>
       <p className="lead rise rise-2">{phone
         ? t('Pedido desde 10 dosis. Efectivo al recibir.', 'Orders from 10 doses. Cash on delivery.')
-        : t('Notas para la consulta, pedido desde 10 dosis y entrega en clínica. El efectivo se cobra al recibir.',
-          'Notes for the consultation, orders from 10 doses, and delivery to the clinic. Cash is collected on arrival.')}</p>
+        : t('Pedido desde 10 dosis y entrega en clínica. El efectivo se cobra al recibir.',
+          'Orders from 10 doses, delivered to the clinic. Cash is collected on arrival.')}</p>
       <div className="catalog">
         <div className="picker">
           {(!phone || finding) && <div className="lookup">
