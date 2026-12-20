@@ -87,10 +87,10 @@ export function Logo({ light = false, compact = false }: { light?: boolean; comp
     <span className={`inline-flex items-center gap-2 ${light ? 'text-cream' : 'text-ink'}`}>
       <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" aria-hidden="true">
         <rect width="24" height="24" rx="6" fill="currentColor" />
-        <path d="M8 6.5v11h8.5" stroke={light ? '#0c0c0d' : 'var(--color-cream)'} strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M12 6.2v11.6M6.2 12h11.6" stroke={light ? '#0c0c0d' : 'var(--color-cream)'} strokeWidth="2.2" fill="none" strokeLinecap="round" />
         <circle cx="16.5" cy="8.5" r="1.9" fill="#3fb68b" />
       </svg>
-      <span className={`font-serif text-[17px] leading-none tracking-tight ${compact ? 'hidden sm:inline' : ''}`}>Leadline</span>
+      <span className={`font-serif text-[17px] leading-none tracking-tight ${compact ? 'hidden sm:inline' : ''}`}>Pepline</span>
     </span>
   )
 }

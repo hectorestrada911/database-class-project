@@ -58,7 +58,7 @@ export default function ReviewButton({ email }: { email?: string | null }) {
             className="rise grid max-h-[92vh] w-full max-w-6xl grid-cols-1 items-center gap-5 overflow-y-auto rounded-3xl border border-line bg-paper p-5 shadow-lift sm:gap-8 sm:p-10 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-14"
           >
             <div className="order-2 min-w-0 lg:order-2">
-              <p className="hidden font-serif text-4xl leading-tight text-ink lg:block lg:text-5xl">Scan to open Leadline</p>
+              <p className="hidden font-serif text-4xl leading-tight text-ink lg:block lg:text-5xl">Scan to open Pepline</p>
               <p className="hidden text-lg text-ink-soft lg:mt-3 lg:block">Hold your phone up. This opens the live site.</p>
               <label htmlFor="review-note" className="block text-xl font-medium text-ink lg:mt-8 lg:text-lg">
                 What should we improve?
@@ -90,7 +90,7 @@ export default function ReviewButton({ email }: { email?: string | null }) {
               src="/leadline-qr.svg"
               width={720}
               height={720}
-              alt="QR code that opens Leadline"
+              alt="QR code that opens Pepline"
               className="review-qr order-3 mx-auto rounded-xl bg-white p-1.5 lg:order-1 lg:rounded-3xl lg:p-4"
             />
           </form>

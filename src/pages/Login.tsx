@@ -36,7 +36,7 @@ export function LoginForm({ onDone, bare = false }: { onDone?: () => void; bare?
       {!bare && (
         <>
           <h1 className="font-serif text-4xl leading-tight">{create ? 'Create an account.' : 'Sign in.'}</h1>
-          <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">Your notes, resume, and profile stay with this login.</p>
+          <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">Your saved briefs, buy requests, and visits stay with this login.</p>
         </>
       )}
       <label className={`${bare ? 'mt-0' : 'mt-8'} block text-sm text-ink-soft`}>

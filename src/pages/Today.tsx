@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Check, FileUp, Loader2, Paperclip, Search } from 'lucide-react'
-import { FIELDS } from '../components/FieldHero'
 import JobPanel from '../components/JobPanel'
 import JobRow from '../components/JobRow'
 import { LevelQuestion, Narrowing } from '../components/Narrowing'
@@ -327,9 +326,9 @@ export default function Today() {
         </h1>
         <p className="rise rise-1 mt-5 text-[17px] leading-relaxed text-ink-soft">Pick a field. Each role comes with the recruiter, and a note that asks for a referral.</p>
         <div className="rise rise-1 mt-6 flex flex-wrap gap-2">
-          {FIELDS.map((f) => (
-            <button key={f.id} type="button" onClick={() => start(f.query, resumeId)} className={pill(false)}>
-              {f.label}
+          {['Software', 'Python', 'Data', 'Product', 'Design', 'Healthcare', 'Finance', 'Marketing'].map(field => (
+            <button key={field} type="button" onClick={() => start(field, resumeId)} className={pill(false)}>
+              {field}
             </button>
           ))}
         </div>
