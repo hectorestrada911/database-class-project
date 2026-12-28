@@ -14,7 +14,7 @@ export default function DemoLayout() {
   const t: Translate = (es, en) => demo.lang === 'es' ? es : en
   const product = peptideById(demo.active) ?? PEPTIDES[0]
   const quantity = lines(demo.cart).length
-  const admin = pathname === '/max'
+  const admin = pathname === '/max' || pathname.startsWith('/max/')
   const nav = [
     { path: '/', title: t('Catálogo', 'Catalog'), icon: LayoutGrid },
     { path: '/chat', title: t('Chat de demo', 'Demo chat'), icon: MessageCircle },

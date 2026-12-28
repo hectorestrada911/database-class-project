@@ -48,7 +48,7 @@ export default function FieldHero({
   const finding = searching || !!query
   // Left alone and on screen, the list walks itself.
   const walking = !still && seen && !paused && !held && !hover && !query && hits.length > 1
-  const words = t('Consulta nuestro catálogo.', 'Browse our catalog.').split(' ')
+  const words = t('Pedir para la clínica, más fácil.', 'An easier order for the clinic.').split(' ')
 
   function select(item: Peptide) {
     if (item.id !== product.id) update({ active: item.id })

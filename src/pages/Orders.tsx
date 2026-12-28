@@ -6,6 +6,7 @@ import Tracker from '../components/Tracker'
 import { available, clinics, lines, money, slotLabel, stage, status, steps, total, useDemo, type Request } from '../lib/demo'
 import { peptideById } from '../lib/peptides'
 import { Schedule } from './Checkout'
+import AdminTabs from '../components/AdminTabs'
 
 function Order({ r, max }: { r: Request; max: boolean }) {
   const { t, update, demo } = useDemo()
@@ -109,10 +110,11 @@ export default function Orders({ max = false }: { max?: boolean }) {
   const visible = filters.find(f => f.key === filter)!.rows
   return (
     <section className="page records">
+      {max && <AdminTabs />}
       <div className="between">
         <h1>{max ? t('Agenda de Max', 'Max’s schedule') : t('Mis pedidos y citas', 'Orders and calls')}</h1>
-        {max && <Link className="text-link" to="/orders">
-          {t('Volver a pedidos del cliente', 'Back to customer orders')} <ArrowRight />
+        {max && <Link className="text-link" to="/max">
+          {t('Volver al tablero', 'Back to the dashboard')} <ArrowRight />
         </Link>}
       </div>
       <p className="sub">{max ? t('Vista previa de admin. Agenda la entrega y luego registra el cobro de prueba.', 'Admin preview. Schedule the delivery, then record the demo cash separately.') :
