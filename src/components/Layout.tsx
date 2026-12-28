@@ -10,9 +10,10 @@ import { signOut, useSession } from '../lib/auth'
 const REPO = 'https://github.com/hectorestrada911/database-class-project'
 
 const appLinks = [
-  { to: '/', label: 'Catalog', hint: 'Peptide briefs' },
-  { to: '/login', label: 'Visit', hint: 'Schedule or sign in' },
-  { to: '/profile', label: 'You', hint: 'Account and password' },
+  { to: '/today', label: 'Jobs', hint: 'Roles to message' },
+  { to: '/find', label: 'Search', hint: 'Look up a title' },
+  { to: '/pipeline', label: 'Sent', hint: 'Notes you already sent' },
+  { to: '/profile', label: 'You', hint: 'Resume and password' },
 ]
 
 const projectLinks = [
@@ -71,7 +72,7 @@ export default function Layout() {
       <Paywall />
       <nav className="sticky top-0 z-30 border-b border-line/80 bg-cream/80 backdrop-blur-lg">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:gap-6 sm:px-6">
-          <Link to="/" aria-label="Pepline home" className="shrink-0">
+          <Link to="/" aria-label="Leadline home" className="shrink-0">
             <Logo compact />
           </Link>
           <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
@@ -105,7 +106,7 @@ export default function Layout() {
                   </button>
                 ) : (
                   <Link to="/" className="hidden h-8 items-center whitespace-nowrap rounded-lg bg-ink px-3 text-sm font-medium text-cream transition hover:bg-ink/85 sm:inline-flex">
-                    Open catalog
+                    Find a match
                   </Link>
                 )}
               </>
@@ -126,7 +127,7 @@ export default function Layout() {
         <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:grid-cols-[2fr_1fr_1fr]">
           <div>
             <Logo />
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">Peptide briefs for clinicians. Images, details, buy, and appointments.</p>
+            <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">Your daily 10. Each note asks the recruiter to refer you.</p>
           </div>
           <div>
             <p className="text-sm font-medium">Product</p>
@@ -153,7 +154,7 @@ export default function Layout() {
           </div>
         </div>
         <div className="border-t border-line">
-          <p className="mx-auto max-w-6xl px-6 py-5 text-xs text-muted">© 2026 Pepline. A peptide catalog concept built from the CS 514 homepage layout.</p>
+          <p className="mx-auto max-w-6xl px-6 py-5 text-xs text-muted">© 2026 Leadline. A San Diego State University CS 514 database project.</p>
         </div>
       </footer>
     </div>

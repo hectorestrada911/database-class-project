@@ -1,29 +1,37 @@
-import { lazy, StrictMode, Suspense } from 'react'
+import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, Route, Routes } from 'react-router-dom'
 import './index.css'
-import DemoLayout from './components/DemoLayout'
+import Layout from './components/Layout'
 import Home from './pages/Home'
-import Chat from './pages/Chat'
-import Checkout from './pages/Checkout'
-import Orders from './pages/Orders'
-
-// Keep the original class project available without loading its API and PDF tools on phones.
-const ProjectRoutes = lazy(() => import('./ProjectRoutes'))
+import Finder from './pages/Finder'
+import Today from './pages/Today'
+import PipelinePage from './pages/Pipeline'
+import ProfilePage from './pages/Profile'
+import About from './pages/About'
+import Guide from './pages/Guide'
+import Blog from './pages/Blog'
+import Docs from './pages/Docs'
+import ProductDocument from './pages/ProductDocument'
+import LoginPage, { RequireAuth } from './pages/Login'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <HashRouter>
       <Routes>
-        <Route element={<DemoLayout />}>
+        <Route path="/document" element={<ProductDocument />} />
+        <Route element={<Layout />}>
           <Route index element={<Home />} />
-          <Route path="chat" element={<Chat />} />
-          <Route path="checkout" element={<Checkout />} />
-          <Route path="visit" element={<Checkout visit />} />
-          <Route path="orders" element={<Orders />} />
-          <Route path="max" element={<Orders max />} />
+          <Route path="login" element={<LoginPage />} />
+          <Route path="today" element={<RequireAuth><Today /></RequireAuth>} />
+          <Route path="find" element={<RequireAuth><Finder /></RequireAuth>} />
+          <Route path="pipeline" element={<RequireAuth><PipelinePage /></RequireAuth>} />
+          <Route path="profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
+          <Route path="about" element={<About />} />
+          <Route path="guide" element={<Guide />} />
+          <Route path="blog" element={<Blog />} />
+          <Route path="docs" element={<Docs />} />
         </Route>
-        <Route path="*" element={<Suspense fallback={<p className="p-6" role="status">…</p>}><ProjectRoutes /></Suspense>} />
       </Routes>
     </HashRouter>
   </StrictMode>,

@@ -4,49 +4,50 @@ import { btn } from './ui'
 import { FREE_NOTES, PRO_PRICE, endPro, searchContext, startPro, usePlan, type PaywallReason } from '../lib/plan'
 
 function notesBody() {
-  const { jobs } = searchContext()
+  const { role, jobs } = searchContext()
   const rest = jobs - FREE_NOTES
-  if (rest > 0) return `The other ${rest} peptides in this catalog have briefs too. Pro opens every one of them.`
-  return 'You opened the brief. Pro keeps every peptide page, buy request, and visit from here on.'
+  if (rest > 0) return `The other ${rest} ${role || ''} jobs in this search have notes written too. Pro opens every one of them, here and in every search after.`
+  return 'You found the job and the person. Pro writes the note for every job you open from here on.'
 }
 
 function freshTitle() {
-  return 'Same-day catalog updates are Pro.'
+  const { role, fresh } = searchContext()
+  return fresh > 0 ? `${fresh} ${role || ''} ${fresh === 1 ? 'role' : 'roles'} posted in the last 24 hours.` : 'Roles the day they post are Pro.'
 }
 
 const COPY: Record<PaywallReason, { title: string; body: string }> = {
   notes: {
-    title: `That was your ${FREE_NOTES === 3 ? 'third' : 'last'} free brief.`,
+    title: `That was your ${FREE_NOTES === 3 ? 'third' : 'last'} free note.`,
     body: '',
   },
   ai: {
-    title: 'A rewritten brief is Pro.',
-    body: 'Pro turns the catalog facts into a shorter note for the chart or the visit.',
+    title: 'Tailoring from the posting is Pro.',
+    body: 'AI reads the job description and your profile, then rewrites the note so it sounds like you and lands with them.',
   },
   web: {
-    title: 'Catalog search beyond the list is Pro.',
-    body: 'Pro looks up peptides that are not on the home list yet and saves the brief.',
+    title: 'Searching the whole web is Pro.',
+    body: 'AI looks past the companies we track, opens every link to make sure the job is real, and saves what it finds.',
   },
   email: {
-    title: 'Visit summaries are Pro.',
-    body: 'A longer note for the appointment, with the peptide name and class at the top.',
+    title: 'Email drafts are Pro.',
+    body: 'A subject line and a longer note, for when a LinkedIn connection request is too short.',
   },
   fresh: {
     title: '',
-    body: 'New catalog entries open on Pro first, then on Free the next day.',
+    body: "This is when a note still gets read, before the pile forms. On Free they open tomorrow, once everyone else has seen them too.",
   },
   pricing: {
-    title: 'Pepline Pro',
-    body: 'Full peptide briefs, buy requests, and appointment booking for every lookup.',
+    title: 'Leadline Pro',
+    body: 'Everything you need to reach a real person for every job you want.',
   },
 }
 
 const INCLUDED = [
-  'Full detail pages for every peptide',
-  'Catalog images and class notes',
-  'Buy requests with a sourced quote',
-  'Appointment requests for a clinician visit',
-  'Saved briefs for the peptides you open',
+  "Roles the day they're posted, not a day later",
+  'A note for every job you open',
+  'AI tailoring from the job description',
+  'Whole-web search for roles we do not track yet',
+  'Email drafts, with subject lines',
 ]
 
 export default function Paywall() {
@@ -80,7 +81,7 @@ export default function Paywall() {
           <>
             <p className="text-sm text-sage">You're on Pro</p>
             <h2 className="mt-2 font-serif text-3xl leading-tight">Everything is unlocked.</h2>
-            <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">Full peptide briefs, buy requests, and appointment booking are on for this workspace.</p>
+            <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">Today's roles, a note for every job, AI tailoring, whole-web search and email drafts are on for this workspace.</p>
             <div className="mt-7 flex items-center justify-between">
               <button onClick={close} className={btn.primary}>
                 Back to it
@@ -110,7 +111,7 @@ export default function Paywall() {
                   {PRO_PRICE}
                   <span className="ml-1 text-sm text-muted">/ month</span>
                 </p>
-                <p className="mt-1.5 text-xs text-muted">One clinic seat covers the catalog for a month.</p>
+                <p className="mt-1.5 text-xs text-muted">One interview pays for a year of it.</p>
               </div>
               <button onClick={startPro} className={`${btn.primary} h-10 px-5`}>
                 Start Pro
