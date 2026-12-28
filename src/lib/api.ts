@@ -1,12 +1,34 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { brand } from './companies'
 
-const url = import.meta.env.VITE_SUPABASE_URL as string
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
-export const supabase = createClient(url, key, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
-})
+/** False when the deploy was built without the public database keys, which used to crash the page before it could render. */
+export const databaseReady = Boolean(url && key)
+
+/** Lets the site render when those keys are missing. Calls fail instead of taking the page down. */
+function offlineClient(): SupabaseClient {
+  const error = { message: 'Leadline is not connected to its database.' }
+  const failed = Promise.resolve({ data: null, error })
+  return {
+    rpc: () => failed,
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      signInWithPassword: async () => ({ data: { user: null, session: null }, error }),
+      signUp: async () => ({ data: { user: null, session: null }, error }),
+      signOut: async () => ({ error: null }),
+      updateUser: async () => ({ data: { user: null }, error }),
+    },
+  } as unknown as SupabaseClient
+}
+
+export const supabase = databaseReady
+  ? createClient(url!, key!, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+  })
+  : offlineClient()
 
 export type Level = 'any' | 'intern' | 'new_grad' | 'junior' | 'mid' | 'senior' | 'staff'
 export type Stage = 'saved' | 'messaged' | 'applied' | 'interviewing' | 'offer' | 'closed'

@@ -6,6 +6,7 @@ import ReviewButton from './ReviewButton'
 import Paywall from './Paywall'
 import { openPaywall, usePlan } from '../lib/plan'
 import { signOut, useSession } from '../lib/auth'
+import { databaseReady } from '../lib/api'
 
 const REPO = 'https://github.com/hectorestrada911/database-class-project'
 
@@ -118,6 +119,11 @@ export default function Layout() {
           </div>
         </div>
       </nav>
+      {!databaseReady && (
+        <p className="border-b border-line bg-sand px-6 py-2 text-center text-sm text-ink" role="status">
+          This deploy is not connected to the job database, so live postings cannot load.
+        </p>
+      )}
 
       <main className="flex-1">
         <Outlet />
